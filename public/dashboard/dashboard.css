@@ -728,6 +728,165 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .import-result.same { font-weight: 400; color: var(--faint); }
 .import-table .import-result.skip { color: var(--fault); }
 
+/* ---------- Graphics tab ---------- */
+
+.gfx-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+/* Live previews of a graphics page. The checkerboard is where the stream shows through. */
+.gfx-preview, .theme-preview {
+  position: relative;
+  overflow: hidden;
+  background: repeating-conic-gradient(#24262b 0% 25%, #1c1d21 0% 50%) 0 0 / 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.gfx-preview { aspect-ratio: 16 / 9; }
+/* A light color scheme, like the graphics pages', or Chrome paints the frame's background white. */
+.gfx-preview iframe, .theme-preview iframe { color-scheme: light; }
+.gfx-preview iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* Settings shows just the bottom of the stage, where the Omnibar is. */
+.theme-preview { aspect-ratio: 1920 / 230; margin-bottom: 20px; }
+.theme-preview iframe { position: absolute; bottom: 0; left: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }
+.gfx-source { margin-top: 18px; }
+.gfx-source > label { margin-bottom: 6px; color: var(--text); font-weight: 600; }
+
+.gfx-total {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 3.25rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gfx-total-status { margin: 10px 0 18px; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.gfx-total-status[data-state="off"] { color: var(--warn); }
+.gfx-total-status[data-state="error"] { color: var(--fault); }
+.text-link { color: var(--accent); }
+
+.gfx-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.gfx-grid > :last-child { grid-column: 1 / -1; }
+
+/* Editable lists: ticker messages and milestones. */
+.gfx-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.gfx-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.gfx-item input:not([type=checkbox]) { min-height: 38px; background: var(--panel); }
+.gfx-on { width: 20px; height: 20px; min-height: 0; margin: 0 4px; accent-color: var(--accent); }
+.gfx-message[data-off="true"] .gfx-text { color: var(--faint); text-decoration: line-through; }
+.gfx-empty { padding: 14px; color: var(--muted); text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.btn.icon-btn { width: 38px; min-height: 38px; padding: 0; }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.gfx-milestone { grid-template-columns: 130px minmax(0, 1fr) auto; }
+.gfx-milestone .gfx-status { grid-column: 1 / 2; }
+.gfx-milestone .btn:not(.icon-btn) { min-height: 34px; padding: 0 12px; font-size: .95rem; }
+.gfx-milestone [data-act="preview"] { justify-self: end; grid-column: 2; }
+.gfx-milestone [data-act="stream"] { grid-column: 3; }
+.gfx-status { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; color: var(--muted); white-space: nowrap; }
+.gfx-status svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.gfx-milestone[data-reached="true"] .gfx-status { color: var(--accent); font-weight: 600; }
+
+.gfx-add { display: flex; gap: 10px; align-items: end; }
+.gfx-add label { margin-bottom: 0; }
+.gfx-add .grow { flex: 1; min-width: 0; }
+.gfx-milestone-add label:first-child { width: 130px; flex: none; }
+.gfx-options { display: grid; gap: 4px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.gfx-options .check-row, .gfx-options .interval { margin-bottom: 8px; }
+
+/* Logos: tiles in the order they're shown, on the Omnibar's own panel color. */
+.gfx-logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gfx-logos .gfx-empty { grid-column: 1 / -1; }
+.gfx-logo {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+/* On the theme's panel color, as on the Omnibar. */
+.gfx-logo img { width: 100%; height: 72px; padding: 8px; object-fit: contain; background: var(--logo-panel, #0a0f1f); border-radius: 5px; }
+.gfx-logo-name { overflow: hidden; font-size: .875rem; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.gfx-logo-actions { display: flex; gap: 6px; }
+.gfx-logo-actions .danger { margin-left: auto; }
+
+/* ---------- Settings tab: Tiltify and broadcast theme ---------- */
+
+.twitch-connection[data-error="true"] { border-color: rgba(255, 110, 110, .5); }
+.twitch-connection[data-error="true"] p { color: var(--fault); }
+.twitch-connection[data-connected="true"] { border-color: var(--core-line); }
+
+.theme-pick { max-width: 420px; }
+.theme-colors, .theme-fonts { margin: 8px 0 0; }
+.theme-colors legend, .theme-fonts legend { font-family: var(--display); font-size: 1.25rem; font-weight: 600; }
+.theme-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 16px; margin-bottom: 14px; }
+.theme-color {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 12px 8px 8px;
+  color: var(--text);
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.theme-color input {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 2px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.theme-color span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.theme-color small { margin: 0; color: var(--faint); }
+.theme-color code { background: none; color: var(--muted); }
+/* A color changed from the theme's own is marked in amber, like other unsaved-looking changes. */
+.theme-color[data-changed="true"] code { color: var(--staged); }
+.theme-opacity { flex-direction: row; align-items: center; gap: 14px; max-width: 520px; color: var(--text); }
+.theme-opacity input { flex: 1; min-height: 0; padding: 0; accent-color: var(--accent); background: none; border: 0; }
+.theme-opacity output { min-width: 80px; font-size: .875rem; color: var(--muted); }
+.theme-font {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.theme-font:first-child { border-top: 0; }
+.theme-font-about { display: flex; flex: 1; flex-direction: column; min-width: 220px; }
+.theme-font-about small { color: var(--faint); }
+.theme-font-current { margin-top: 2px; font-size: .9rem; color: var(--muted); }
+
 /* ---------- Dashboard tab: Twitch ---------- */
 
 /* Twitch purple, deeper and bluer than the lavender used for Host/Interstitial. */
@@ -1534,7 +1693,7 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 }
 
 /* Too narrow for logo, tabs and status on one row: the tabs get their own centred row underneath. */
-@media (max-width: 960px) {
+@media (max-width: 1040px) {
   .topbar { flex-wrap: wrap; gap: 0 16px; padding-top: 8px; }
   .brand { flex: 1; }
   .tabs { order: 3; flex-basis: 100%; }
@@ -1562,6 +1721,7 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 
 @media (max-width: 900px) {
   .font-layout, .import-layout { grid-template-columns: minmax(0, 1fr); }
+  .gfx-top, .gfx-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 820px) {
@@ -1593,6 +1753,8 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
   .settings-field { grid-template-columns: minmax(0, 1fr); }
   .schedule-columns-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .horaro-source, .horaro-rules { grid-template-columns: minmax(0, 1fr); }
+  .gfx-add { flex-wrap: wrap; }
+  .gfx-add .grow, .gfx-milestone-add label:first-child { flex: 1 1 100%; width: auto; }
   .setting-card { padding: 18px 16px 20px; }
   .macro-row { grid-template-columns: minmax(0, 1fr); }
   .twitch-form, .twitch-creds { grid-template-columns: minmax(0, 1fr); }

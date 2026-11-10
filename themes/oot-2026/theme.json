@@ -1,0 +1,29 @@
+{
+  "name": "Ocarina of Time",
+  "event": "magFAST 2026",
+  "colors": {
+    "panel": "#0a0f1f",
+    "frame": "#c79a3b",
+    "text": "#f6f1e3",
+    "accent": "#f3d27a",
+    "money": "#46c35a",
+    "sparkle": "#9fe6ff"
+  },
+  "panelOpacity": 0.86,
+  "fonts": {
+    "display": "Cinzel Variable",
+    "body": "Nunito Variable"
+  },
+  "labels": {
+    "message": "Hey! Listen!",
+    "next": "Up next",
+    "later": "Coming up",
+    "incentive": "Incentive",
+    "poll": "Bid war",
+    "celebrate": "You got a Heart Container!"
+  },
+  "icons": {
+    "total": "rupee.svg",
+    "celebrate": "heart-container.svg"
+  }
+}

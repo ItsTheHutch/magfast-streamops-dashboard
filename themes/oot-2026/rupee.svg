@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 64">
+  <!-- A green rupee: an elongated hexagonal gem with lighter facets. -->
+  <polygon points="20,1 38,14 38,50 20,63 2,50 2,14" fill="#178a35" stroke="#0a3a17" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="20,1 38,14 29,19 20,11" fill="#5fd877"/>
+  <polygon points="20,1 20,11 11,19 2,14" fill="#3cbf58"/>
+  <polygon points="2,14 11,19 11,45 2,50" fill="#25a043"/>
+  <polygon points="38,14 38,50 29,45 29,19" fill="#11702a"/>
+  <polygon points="2,50 11,45 20,53 20,63" fill="#11702a"/>
+  <polygon points="38,50 20,63 20,53 29,45" fill="#0c5a21"/>
+  <polygon points="20,11 29,19 29,45 20,53 11,45 11,19" fill="#46c35a"/>
+  <polygon points="20,13 26,19 20,30 14,19" fill="#a8f5b6" opacity=".75"/>
+</svg>

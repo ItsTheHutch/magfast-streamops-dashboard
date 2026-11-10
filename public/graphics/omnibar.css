@@ -1,0 +1,241 @@
+/*
+  The Omnibar: logos on the left, the ticker in the middle and the donation total on the right, in
+  an 80px bar along the bottom of the 1920×1080 stage. Milestone celebrations play above it.
+  This file is the layout and motion; the theme's stylesheet (themes/<id>/theme.css) adds its look.
+*/
+
+.omnibar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: stretch;
+  height: 80px;
+  background: rgba(var(--g-panel-rgb), var(--g-panel-opacity));
+}
+
+/* ---------- Logos: one at a time, crossfading ---------- */
+
+.ob-logos { position: relative; flex: none; width: 300px; }
+.ob-logos img {
+  position: absolute;
+  top: 12px;
+  right: 32px;
+  bottom: 12px;
+  left: 32px;
+  width: calc(100% - 64px);
+  height: 56px;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity .9s ease;
+}
+.ob-logos img.is-shown { opacity: 1; }
+.ob-logos:empty { display: none; }
+
+/* ---------- Ticker: one item at a time, written out like in-game dialogue ---------- */
+
+.ob-ticker {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+  padding: 0 30px;
+}
+.ob-label {
+  flex: none;
+  font-family: var(--g-font-display);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  color: var(--g-accent);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.ob-label:empty { display: none; }
+.ob-window { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* A line slid left to show its end fades out at the left edge instead of being cut. */
+.ob-window[data-slid="true"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px);
+  mask-image: linear-gradient(90deg, transparent, #000 56px);
+}
+.ob-text {
+  display: inline-block;
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 80px;
+  transition: opacity .3s ease;
+}
+.ob-progress {
+  flex: none;
+  width: 190px;
+  height: 12px;
+  overflow: hidden;
+  background: rgba(var(--g-text-rgb), .16);
+  border-radius: 6px;
+}
+.ob-progress span {
+  display: block;
+  width: calc(var(--progress, 0) * 100%);
+  height: 100%;
+  background: var(--g-money);
+  border-radius: inherit;
+  transition: width 1.2s ease;
+}
+/* The "more to come" arrow at the end of a finished line. */
+.ob-next {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 13px solid var(--g-accent);
+  border-right: 10px solid transparent;
+  border-left: 10px solid transparent;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.ob-ticker[data-done] .ob-next { opacity: 1; animation: ob-bob .7s ease-in-out infinite alternate; }
+.ob-ticker[data-leaving] .ob-text,
+.ob-ticker[data-leaving] .ob-progress,
+.ob-ticker[data-leaving] .ob-next { opacity: 0; }
+.ob-ticker[data-leaving][data-new-label] .ob-label { opacity: 0; transform: translateY(-8px); }
+
+@keyframes ob-bob {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+
+/* ---------- Donation total ---------- */
+
+.ob-total {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 380px;
+  padding: 0 32px;
+}
+.ob-total-icon { flex: none; height: 54px; }
+.ob-total-icon:not([src]) { display: none; }
+.ob-total-text { display: flex; flex-direction: column; line-height: 1; }
+.ob-amount {
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-money);
+}
+.ob-total-label { margin-top: 5px; font-size: 17px; font-weight: 600; color: rgba(var(--g-text-rgb), .8); }
+.ob-total-label:empty { display: none; }
+/* A little hop each time the total goes up. */
+.ob-total[data-bump] .ob-total-icon { animation: ob-hop .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ob-hop {
+  40% { transform: translateY(-10px) scale(1.12); }
+}
+
+/* ---------- Milestone celebration ---------- */
+
+.celebration {
+  position: absolute;
+  right: 0;
+  bottom: 80px;
+  left: 0;
+  height: 620px;
+  pointer-events: none;
+}
+.celebration-burst {
+  position: absolute;
+  top: -170px;
+  left: 50%;
+  width: 760px;
+  height: 760px;
+  margin-left: -380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--g-sparkle-rgb), .6) 0%, rgba(var(--g-accent-rgb), .28) 28%, rgba(var(--g-accent-rgb), 0) 62%);
+}
+/* Rays of light turning slowly behind the icon. */
+.celebration-burst::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(var(--g-accent-rgb), .38) 0deg 5deg, rgba(var(--g-accent-rgb), 0) 5deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 66%);
+  mask-image: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: celebrate-spin 30s linear infinite;
+}
+.celebration-icon {
+  position: absolute;
+  top: 140px;
+  left: 50%;
+  width: 150px;
+  margin-left: -75px;
+  filter: drop-shadow(0 0 22px rgba(var(--g-sparkle-rgb), .85));
+}
+.celebration-icon:not([src]) { display: none; }
+.celebration-box {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  width: 1040px;
+  margin-left: -520px;
+  padding: 24px 40px 28px;
+  text-align: center;
+  background: rgba(var(--g-panel-rgb), .93);
+  border-radius: 22px;
+}
+.celebration-box p { margin: 0; }
+.celebration-title {
+  font-family: var(--g-font-display);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--g-accent);
+}
+.celebration-message { margin-top: 8px !important; font-size: 34px; font-weight: 700; line-height: 1.25; }
+.celebration-message:empty { display: none; }
+.celebration-amount { margin-top: 6px !important; font-size: 42px; font-weight: 900; color: var(--g-money); font-variant-numeric: tabular-nums; }
+
+.celebration-sparkles { position: absolute; top: -170px; right: 0; bottom: 0; left: 0; }
+.celebration-sparkles span {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  background: var(--g-sparkle);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: celebrate-twinkle var(--time) ease-in-out var(--delay) infinite;
+}
+
+/* In: the light blooms, the icon rises into it, then the message box opens. Out: all fade. */
+.celebration[data-state="in"] .celebration-burst { animation: celebrate-bloom 1.1s ease-out both; }
+.celebration[data-state="in"] .celebration-icon { animation: celebrate-rise 1.3s cubic-bezier(.2, .8, .3, 1) .2s both, celebrate-float 2.4s ease-in-out 1.5s infinite alternate; }
+.celebration[data-state="in"] .celebration-box { animation: celebrate-open .55s cubic-bezier(.2, .9, .3, 1.2) .9s both; }
+.celebration[data-state="out"] { opacity: 0; transition: opacity .7s ease; }
+
+/* The total glows while a celebration plays. */
+.omnibar[data-celebrating] .ob-amount { text-shadow: 0 0 18px rgba(var(--g-sparkle-rgb), .9); }
+
+@keyframes celebrate-spin { to { transform: rotate(360deg); } }
+@keyframes celebrate-bloom {
+  from { opacity: 0; transform: scale(.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes celebrate-rise {
+  from { opacity: 0; transform: translateY(160px) scale(.6); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes celebrate-float {
+  from { transform: translateY(-6px); }
+  to { transform: translateY(6px); }
+}
+@keyframes celebrate-open {
+  from { opacity: 0; transform: scale(.85, .6); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes celebrate-twinkle {
+  0%, 100% { opacity: 0; transform: translateY(0) scale(.4) rotate(0deg); }
+  50% { opacity: 1; transform: translateY(-24px) scale(1) rotate(45deg); }
+}

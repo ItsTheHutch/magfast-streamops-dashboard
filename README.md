@@ -10,7 +10,9 @@ What it does (✅ done, 🚧 planned):
 - ✅ Speedrun timer on the Dashboard, with a finish button per runner for races of up to 4, and an uploadable timer font
 - ✅ The timer as an OBS Browser source
 - ✅ Import the run order from Horaro, show it on Schedule, and fill Edit Segment from it
-- 🚧 Omnibar browser source: rotating logos, an info ticker and the Tiltify donation total
+- ✅ Omnibar browser source: rotating logos, an info ticker, the Tiltify donation total and milestone celebrations
+- ✅ Broadcast themes: each year's look as a theme, with colors and fonts changeable in Settings
+- 🚧 Scene graphics: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Coming up next, Child's Play Info
 - ✅ Update the Twitch stream title and category from the Dashboard
 
 ## Requirements
@@ -128,6 +130,26 @@ How it works:
 - **What's stored:** the secret and sign-in tokens stay on the server in `data/twitch.json`. They're never sent to the browser, and are renewed automatically when they expire.
 - **Settings:** the title template uses `{name}`, `{category}`, `{estimate}` and `{performers}` (`{@performers}` works too, and capitalization doesn't matter). `{performers}` becomes `@BlazeBops & @kirara`, using each performer's social handle, or their name if they have no handle or it's a website. Settings shows a preview of the title for the current Live Segment, and won't save a template with an unrecognized placeholder. **Disconnect** signs the account out and keeps the Client ID and Secret.
 
+**Graphics tab.** Everything on the stream's broadcast graphics, with a live preview.
+
+- **Omnibar:** the bar along the bottom of every scene. In OBS, add a **Browser** source of 1920×1080 covering the whole canvas, above everything else, with the address shown (`http://localhost:3000/graphics/omnibar`). Put it in each scene with **Paste (Reference)** so the ticker and logos keep running through scene changes. Milestone celebrations play above the bar in the same source.
+- **Donation total:** from Tiltify, checked every 15 seconds, and counted up on stream when it rises. The line under it ("raised for Child's Play") can be changed here.
+- **Ticker:** your messages, upcoming runs (Next Segment and Future runs) and Tiltify incentives and bid wars take turns, each written out like in-game dialogue. Messages can be turned off, edited and reordered; changes show on stream as soon as you leave a field.
+- **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
+- **Logos:** shown one at a time, in the order set here. PNG, JPG, WebP, GIF or SVG, up to 5 MB, kept in `data/graphics/`.
+
+**Settings tab: Tiltify.**
+
+1. In Tiltify's [developer hub](https://app.tiltify.com/developers), create an application. Its Redirect URI isn't used, so set it to `http://localhost`.
+2. In Settings, enter its Client ID and Client Secret and the campaign's Tiltify link (`https://tiltify.com/@user/campaign`, or `https://tiltify.com/+team/campaign` for a team campaign) or ID, and save.
+
+How it works:
+- **What's read:** the campaign's total and its active incentives (targets) and bid wars (polls), through Tiltify's public API.
+- **What's stored:** the settings and last total are in `data/tiltify.json`. The secret and access token are never sent to the browser.
+- **Restarts:** the last total is kept, so a milestone passed while the app was closed still celebrates when it's back.
+
+**Settings tab: broadcast theme.** The look of the stream's graphics. Colors (panel, frame, text, accent, donation total and sparkle) and how see-through the panels are apply on stream as you change them; colors changed from the theme's own are marked in amber, and **Use the theme's colors** puts them back. Fonts for headings and text can be uploaded (`.woff2`, `.woff`, `.ttf` or `.otf`, up to 10 MB). The dashboard keeps its own look.
+
 **Settings tab: timer font.** Upload a `.woff2`, `.woff`, `.ttf` or `.otf` file of up to 10 MB to use for the timer. The file is kept in `data/fonts/`. **Use default font** switches back.
 
 **Settings tab: timer for OBS.** This shows the timer page's address with a **Copy** button. In OBS, add a **Browser** source with that address, for example `http://localhost:3000/overlay/timer.html` on the OBS PC.
@@ -163,10 +185,10 @@ How it works:
 
 **Settings tab: NUCLEAR RESET.** **Reset All Data** (at the very bottom) erases all data and settings, back to a fresh install.
 
-- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the output folder, the file locations and the uploaded timer font.
+- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the Tiltify settings, the broadcast theme's colors and fonts, the Omnibar's messages, milestones and logos, the output folder, the file locations and the uploaded timer font.
 - **Blanked:** every OBS text file, Core and Host alike, at both the old and the default locations.
 
-**Backups for both resets:** they ask for confirmation first, with Cancel selected by default. They copy the data files, and the timer font, into `data/backups/<date-time>-<reason>/` before changing anything. To undo a reset, stop the server, copy the files from that folder back into `data/`, and start it again.
+**Backups for both resets:** they ask for confirmation first, with Cancel selected by default. They copy the data files, and the uploaded fonts and logos, into `data/backups/<date-time>-<reason>/` before changing anything. To undo a reset, stop the server, copy the files from that folder back into `data/`, and start it again.
 
 The section's background photo is the 1954 Castle Bravo test, a public-domain US Department of Energy photo from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Castle_Bravo_Blast.jpg).
 
@@ -203,13 +225,31 @@ Clone the repo on Windows, run `npm install` and `npm start` in PowerShell, and 
 - **Text sources:** Text (GDI+) → *Read from file* → a file in `outputDir`
 - **Browser sources:** `http://localhost:3000/overlay/...`
 
+## Broadcast themes
+
+Each year's look is a theme: a folder in `themes/`, picked in Settings. This year's is `themes/oot-2026/` (*Ocarina of Time*).
+
+| File | What it's for |
+|---|---|
+| `theme.json` | The theme's name and event, its default colors and panel see-through, its font names (`display` for headings, `body` for text), the ticker's labels (`message`, `next`, `later`, `incentive`, `poll`) and the celebration title (`celebrate`), and its icons (`total` next to the donation total, `celebrate` for milestones) |
+| `theme.css` | The theme's own styling on top of each graphic's layout, and `@font-face` rules for its fonts |
+| `fonts/`, images | Files `theme.css` and `theme.json` refer to |
+
+Graphics use the colors as `--g-panel`, `--g-frame`, `--g-text`, `--g-accent`, `--g-money` and `--g-sparkle` (plus `--g-<name>-rgb` for see-through versions), the fonts as `--g-font-display` and `--g-font-body`, and the panel see-through as `--g-panel-opacity`. For next year, copy the folder, rename it, and change what's in it; colors and fonts changed in Settings apply on top.
+
+OBS's Browser sources use an older Chromium than desktop Chrome, so graphics and themes avoid newer CSS such as `:has()`, container queries, `color-mix()` and nesting.
+
+Art from games is its owners' property. Keep licensed artwork in a theme's `art/` folder, which git ignores, so it isn't published with the code. The Cinzel and Nunito fonts are under the SIL Open Font License (see `themes/oot-2026/fonts/`).
+
 ## Project layout
 
 ```
 config/          configuration (example + your local overrides)
 src/             server code
 public/dashboard dashboard web UI
-public/overlay   OBS browser-source pages
+public/overlay   OBS timer browser source
+public/graphics  broadcast graphics browser sources (the Omnibar, and scenes to come)
+themes/          broadcast themes, one folder each
 test/            node:test unit tests
 data/, output/   created at runtime (gitignored)
 ```

@@ -27,6 +27,7 @@ import { TITLE_MAX, TITLE_PLACEHOLDERS, fillTitle, unknownPlaceholders } from '/
 import { MACROS } from '/shared/macros.js';
 import { SPREADSHEET_TYPES, SpreadsheetError, readSpreadsheet } from '/shared/spreadsheet.js';
 import { TEMPLATE_CSV, performersFromRows, planImport } from '/shared/performerImport.js';
+import { COLOR_ROLES, FONT_ROLES, formatMoney } from '/shared/graphics.js';
 
 /* global io */
 const socket = io();
@@ -114,6 +115,8 @@ document.addEventListener('click', (e) => {
   if (!link) return;
   e.preventDefault();
   showTab(link.dataset.goto);
+  // With data-section, also scroll to that Settings section.
+  if (link.dataset.section) document.getElementById(link.dataset.section)?.closest('.setting-card, .danger-zone')?.scrollIntoView({ block: 'start' });
 });
 showTab(location.hash.slice(1));
 
@@ -1840,6 +1843,459 @@ $('#macro-new-key').addEventListener('click', async () => {
   }
 });
 
+/* ---------- Graphics tab ---------- */
+
+let graphics = null;      // graphics settings from the server
+let tiltifyStatus = null; // Tiltify status (never includes the secret)
+
+const ICONS = {
+  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  remove: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+};
+
+$('#omnibar-url').value = new URL('/graphics/omnibar', location.origin).href;
+$('#omnibar-url-open').href = $('#omnibar-url').value;
+$('#omnibar-url').addEventListener('focus', (e) => e.target.select());
+
+const newId = () => crypto.randomUUID();
+const money = (value, options) => formatMoney(value, tiltifyStatus?.total?.currency ?? 'USD', options);
+
+function iconButton(action, label, extra = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `btn icon-btn ${extra}`.trim();
+  button.dataset.act = action;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.innerHTML = ICONS[action === 'play' ? 'check' : action];
+  return button;
+}
+
+async function saveOmnibar(patch) {
+  try {
+    await request('graphics:omnibar', patch);
+  } catch (err) {
+    toast(`Not saved: ${err.message}`, 'error');
+    renderGraphics();
+  }
+}
+
+// Moves an item in a list by id, one place up (-1) or down (+1).
+function moved(list, id, step) {
+  const items = [...list];
+  const from = items.findIndex((item) => item.id === id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= items.length) return items;
+  [items[from], items[to]] = [items[to], items[from]];
+  return items;
+}
+
+// A list being edited isn't rebuilt under the cursor; it catches up when focus leaves it.
+const editing = (el) => el.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox])');
+
+function renderGraphics() {
+  if (!graphics) return;
+  const { omnibar } = graphics;
+  if (document.activeElement !== $('#gfx-total-label')) $('#gfx-total-label').value = omnibar.totalLabel;
+  $('#gfx-show-upcoming').checked = omnibar.showUpcoming;
+  $('#gfx-show-incentives').checked = omnibar.showIncentives;
+  if (document.activeElement !== $('#gfx-item-seconds')) $('#gfx-item-seconds').value = omnibar.itemSeconds;
+  if (document.activeElement !== $('#gfx-logo-seconds')) $('#gfx-logo-seconds').value = omnibar.logoSeconds;
+  renderMessages(omnibar.messages);
+  renderMilestones(omnibar.milestones);
+  renderLogos(graphics.logos);
+  $('#gfx-logos').style.setProperty('--logo-panel', graphics.theme.colors.panel);
+  renderThemeSettings();
+}
+
+function renderMessages(messages) {
+  const list = $('#gfx-messages');
+  if (editing(list)) return;
+  list.replaceChildren(...messages.map((m, i) => {
+    const li = document.createElement('li');
+    li.className = 'gfx-item gfx-message';
+    li.dataset.id = m.id;
+    li.dataset.off = String(!m.on);
+    const on = Object.assign(document.createElement('input'), { type: 'checkbox', checked: m.on, className: 'gfx-on' });
+    on.setAttribute('aria-label', 'Show this message');
+    const text = Object.assign(document.createElement('input'), { value: m.text, maxLength: 240, className: 'gfx-text' });
+    text.setAttribute('aria-label', `Message ${i + 1}`);
+    const up = iconButton('up', 'Move up');
+    up.disabled = i === 0;
+    const down = iconButton('down', 'Move down');
+    down.disabled = i === messages.length - 1;
+    li.append(on, text, up, down, iconButton('remove', 'Delete this message', 'danger'));
+    return li;
+  }));
+  if (!messages.length) list.append(Object.assign(document.createElement('li'), { className: 'gfx-empty', textContent: 'No messages yet. Add the donation link, hashtags or reminders below.' }));
+}
+
+$('#gfx-messages').addEventListener('change', (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (!li) return;
+  const messages = graphics.omnibar.messages.map((m) => (m.id !== li.dataset.id ? m : {
+    ...m,
+    on: $('.gfx-on', li).checked,
+    text: $('.gfx-text', li).value.trim() || m.text,
+  }));
+  saveOmnibar({ messages });
+});
+
+$('#gfx-messages').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-act]');
+  const id = button?.closest('li')?.dataset.id;
+  if (!id) return;
+  const { messages } = graphics.omnibar;
+  if (button.dataset.act === 'remove') saveOmnibar({ messages: messages.filter((m) => m.id !== id) });
+  else saveOmnibar({ messages: moved(messages, id, button.dataset.act === 'up' ? -1 : 1) });
+});
+
+$('#gfx-message-add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = e.target.elements.text;
+  const text = input.value.trim();
+  if (!text) return input.focus();
+  saveOmnibar({ messages: [...graphics.omnibar.messages, { id: newId(), text, on: true }] });
+  input.value = '';
+});
+
+$('#gfx-show-upcoming').addEventListener('change', (e) => saveOmnibar({ showUpcoming: e.target.checked }));
+$('#gfx-show-incentives').addEventListener('change', (e) => saveOmnibar({ showIncentives: e.target.checked }));
+$('#gfx-item-seconds').addEventListener('change', (e) => saveOmnibar({ itemSeconds: Number(e.target.value) }));
+$('#gfx-logo-seconds').addEventListener('change', (e) => saveOmnibar({ logoSeconds: Number(e.target.value) }));
+$('#gfx-total-label').addEventListener('change', (e) => saveOmnibar({ totalLabel: e.target.value }));
+
+/* Milestones */
+
+function renderMilestones(milestones) {
+  const list = $('#gfx-milestones');
+  if (editing(list)) return;
+  const total = tiltifyStatus?.total?.value ?? null;
+  list.replaceChildren(...milestones.map((m) => {
+    const li = document.createElement('li');
+    li.className = 'gfx-item gfx-milestone';
+    li.dataset.id = m.id;
+    li.dataset.reached = String(m.reached);
+    const amount = Object.assign(document.createElement('input'), { type: 'number', min: 1, step: 'any', value: m.amount, className: 'gfx-amount' });
+    amount.setAttribute('aria-label', 'Amount');
+    const message = Object.assign(document.createElement('input'), { value: m.message, maxLength: 160, className: 'gfx-text', placeholder: 'Message' });
+    message.setAttribute('aria-label', 'Message');
+    const status = document.createElement('span');
+    status.className = 'gfx-status';
+    if (m.reached) status.innerHTML = `${ICONS.check}<span>Passed</span>`;
+    else status.textContent = total === null ? 'Not passed yet' : `${money(Math.ceil(m.amount - total))} to go`;
+    const preview = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Preview' });
+    preview.dataset.act = 'preview';
+    const play = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Play on stream' });
+    play.dataset.act = 'stream';
+    li.append(amount, message, iconButton('remove', 'Delete this milestone', 'danger'), status, preview, play);
+    return li;
+  }));
+  if (!milestones.length) list.append(Object.assign(document.createElement('li'), { className: 'gfx-empty', textContent: 'No milestones yet.' }));
+}
+
+$('#gfx-milestones').addEventListener('change', (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (!li) return;
+  const amount = Number($('.gfx-amount', li).value);
+  const milestones = graphics.omnibar.milestones.map((m) => (m.id !== li.dataset.id ? m : {
+    ...m,
+    amount: amount > 0 ? amount : m.amount,
+    message: $('.gfx-text', li).value.trim(),
+  }));
+  saveOmnibar({ milestones });
+});
+
+// Plays a celebration in the dashboard's own previews only.
+function previewCelebration(milestone) {
+  const celebration = { id: milestone.id, amount: milestone.amount, message: milestone.message, currency: tiltifyStatus?.total?.currency ?? 'USD' };
+  for (const frame of $$('#gfx-preview iframe, #theme-preview iframe')) frame.contentWindow?.postMessage({ type: 'celebrate', celebration }, location.origin);
+  $('#gfx-preview').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+$('#gfx-milestones').addEventListener('click', async (e) => {
+  const button = e.target.closest('button[data-act]');
+  const id = button?.closest('li')?.dataset.id;
+  const milestone = graphics.omnibar.milestones.find((m) => m.id === id);
+  if (!milestone) return;
+  if (button.dataset.act === 'remove') {
+    saveOmnibar({ milestones: graphics.omnibar.milestones.filter((m) => m.id !== id) });
+  } else if (button.dataset.act === 'preview') {
+    previewCelebration(milestone);
+  } else if (button.dataset.act === 'stream') {
+    const confirmed = await confirmAction({
+      title: 'Play this celebration on stream?',
+      body: `Every Omnibar shows it now, including the one in OBS: "${milestone.message || money(milestone.amount)}".`,
+      confirm: 'Play on stream',
+    });
+    if (!confirmed) return;
+    try {
+      await request('graphics:celebrate', { id });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+});
+
+$('#gfx-milestone-add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { amount, message } = e.target.elements;
+  const value = Number(amount.value);
+  if (!(value > 0)) return amount.focus();
+  saveOmnibar({ milestones: [...graphics.omnibar.milestones, { id: newId(), amount: value, message: message.value.trim() }] });
+  e.target.reset();
+});
+
+/* Logos */
+
+function renderLogos(logos) {
+  $('#gfx-logos').replaceChildren(...logos.map((logo, i) => {
+    const li = document.createElement('li');
+    li.className = 'gfx-logo';
+    li.dataset.id = logo.id;
+    const img = Object.assign(new Image(), { src: logo.url, alt: '' });
+    const name = Object.assign(document.createElement('span'), { className: 'gfx-logo-name', textContent: logo.name });
+    const left = iconButton('left', `Show ${logo.name} earlier`);
+    left.disabled = i === 0;
+    const right = iconButton('right', `Show ${logo.name} later`);
+    right.disabled = i === logos.length - 1;
+    const actions = Object.assign(document.createElement('div'), { className: 'gfx-logo-actions' });
+    actions.append(left, right, iconButton('remove', `Delete ${logo.name}`, 'danger'));
+    li.append(img, name, actions);
+    return li;
+  }));
+  if (!logos.length) $('#gfx-logos').append(Object.assign(document.createElement('li'), { className: 'gfx-empty', textContent: 'No logos yet. Upload the magFAST, MAGFest, charity and sponsor logos.' }));
+}
+
+$('#gfx-logos').addEventListener('click', async (e) => {
+  const button = e.target.closest('button[data-act]');
+  const id = button?.closest('li')?.dataset.id;
+  if (!id) return;
+  const logo = graphics.logos.find((l) => l.id === id);
+  let ids = graphics.logos.map((l) => l.id);
+  if (button.dataset.act === 'remove') {
+    const confirmed = await confirmAction({ title: `Delete ${logo.name}?`, body: 'It comes off the Omnibar straight away. You can upload it again later.', confirm: 'Delete logo', danger: true });
+    if (!confirmed) return;
+    ids = ids.filter((x) => x !== id);
+  } else {
+    ids = moved(graphics.logos, id, button.dataset.act === 'left' ? -1 : 1).map((l) => l.id);
+  }
+  try {
+    await request('graphics:logos', { ids });
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+// Uploads a file to the graphics API: the raw file as the body, its name in X-Filename.
+async function uploadGraphic(url, file) {
+  const res = await fetch(url, { method: 'PUT', headers: { 'X-Filename': encodeURIComponent(file.name) }, body: file });
+  const reply = await res.json().catch(() => ({ ok: false, error: `The server replied with ${res.status}.` }));
+  if (!reply.ok) throw new Error(reply.error);
+  return reply;
+}
+
+$('#gfx-logo-upload').addEventListener('click', () => $('#gfx-logo-file').click());
+$('#gfx-logo-file').addEventListener('change', async () => {
+  const files = [...$('#gfx-logo-file').files];
+  $('#gfx-logo-file').value = '';
+  let added = 0;
+  for (const file of files) {
+    try {
+      await uploadGraphic('/api/graphics/logo', file);
+      added++;
+    } catch (err) {
+      toast(`${file.name} wasn't added. ${err.message}`, 'error');
+    }
+  }
+  if (added) toast(added === 1 ? 'Logo added.' : `${added} logos added.`);
+});
+
+/* Donation total and Tiltify */
+
+function renderTiltify() {
+  const t = tiltifyStatus;
+  $('#gfx-total').textContent = t?.total ? money(t.total.value, { cents: true }) : money(0, { cents: true });
+  const status = $('#gfx-total-status');
+  status.dataset.state = !t?.configured ? 'off' : t.error ? 'error' : 'ok';
+  status.textContent = !t?.configured
+    ? 'Tiltify isn\'t set up yet, so the Omnibar shows $0.'
+    : t.error
+      ? t.error
+      : `${t.campaignName || 'Campaign'}${t.updatedAt ? `, checked at ${new Date(t.updatedAt).toLocaleTimeString()}` : ''}.`;
+
+  const box = $('#tiltify-connection');
+  box.dataset.connected = String(Boolean(t?.configured && !t.error && t.campaignName));
+  box.dataset.error = String(Boolean(t?.error));
+  $('#tiltify-connection-text').textContent = !t?.configured
+    ? 'Not set up yet.'
+    : t.error
+      ? t.error
+      : `Reading ${t.campaignName || 'the campaign'}: ${money(t.total?.value ?? 0, { cents: true })} raised so far.`;
+
+  // Fields being typed in are left alone.
+  const { clientId, campaign, clientSecret } = $('#tiltify-settings').elements;
+  if (document.activeElement !== clientId) clientId.value = t?.clientId ?? '';
+  if (document.activeElement !== campaign) campaign.value = t?.campaign ?? '';
+  if (document.activeElement !== clientSecret) clientSecret.value = '';
+  clientSecret.placeholder = t?.hasSecret ? 'Saved. Leave blank to keep it.' : '';
+  if (graphics) renderMilestones(graphics.omnibar.milestones);
+}
+
+$('#gfx-tiltify-refresh').addEventListener('click', async () => {
+  try {
+    const { error } = await request('tiltify:refresh', null, 20000);
+    toast(error ? `Tiltify: ${error}` : 'Donation total checked.', error ? 'error' : 'ok');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#tiltify-settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const el = e.target.elements;
+  try {
+    const { error } = await request('tiltify:settings', { clientId: el.clientId.value, clientSecret: el.clientSecret.value, campaign: el.campaign.value }, 20000);
+    el.clientSecret.value = '';
+    toast(error ? `Saved, but ${error.charAt(0).toLowerCase()}${error.slice(1)}` : 'Tiltify connected.', error ? 'error' : 'ok');
+  } catch (err) {
+    toast(`Not saved: ${err.message}`, 'error');
+  }
+});
+
+$('#tiltify-forget').addEventListener('click', async () => {
+  const confirmed = await confirmAction({
+    title: 'Forget the Tiltify settings?',
+    body: 'The Client ID, Client Secret and campaign are deleted, and the Omnibar\'s total stops updating.',
+    confirm: 'Forget Tiltify settings',
+    danger: true,
+  });
+  if (!confirmed) return;
+  try {
+    await request('tiltify:reset');
+    toast('Tiltify settings forgotten.');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+/* ---------- Settings tab: broadcast theme ---------- */
+
+let themeTimer = null;
+
+// Colors and see-through apply on stream as they're changed (a moment after the last change).
+function saveThemeSoon() {
+  clearTimeout(themeTimer);
+  themeTimer = setTimeout(async () => {
+    const colors = Object.fromEntries(COLOR_ROLES.map(({ key }) => [key, $(`#theme-color-${key}`).value]));
+    try {
+      await request('graphics:theme', { preset: $('#theme-preset').value, colors, panelOpacity: Number($('#theme-opacity').value) });
+    } catch (err) {
+      toast(`Theme not saved: ${err.message}`, 'error');
+    }
+  }, 200);
+}
+
+function buildThemeSettings() {
+  $('#theme-colors').replaceChildren(...COLOR_ROLES.map(({ key, label, hint }) => {
+    const row = document.createElement('label');
+    row.className = 'theme-color';
+    const input = Object.assign(document.createElement('input'), { type: 'color', id: `theme-color-${key}` });
+    const text = document.createElement('span');
+    text.innerHTML = '<strong></strong><small></small>';
+    $('strong', text).textContent = label;
+    $('small', text).textContent = hint;
+    const code = Object.assign(document.createElement('code'), { id: `theme-code-${key}` });
+    input.addEventListener('input', () => {
+      code.textContent = input.value;
+      saveThemeSoon();
+    });
+    row.append(input, text, code);
+    return row;
+  }));
+
+  $('#theme-fonts').replaceChildren(...FONT_ROLES.map(({ key, label, hint }) => {
+    const row = document.createElement('div');
+    row.className = 'theme-font';
+    row.dataset.role = key;
+    row.innerHTML = '<div class="theme-font-about"><strong></strong><small></small><span class="theme-font-current"></span></div>';
+    $('strong', row).textContent = label;
+    $('small', row).textContent = hint;
+    const file = Object.assign(document.createElement('input'), { type: 'file', className: 'sr-only', tabIndex: -1, accept: '.woff2,.woff,.ttf,.otf' });
+    const upload = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Upload font' });
+    const clear = Object.assign(document.createElement('button'), { type: 'button', className: 'btn theme-font-clear', textContent: 'Use the theme\'s font' });
+    upload.addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const chosen = file.files[0];
+      file.value = '';
+      if (!chosen) return;
+      try {
+        await uploadGraphic(`/api/graphics/font/${key}`, chosen);
+        toast(`${label} font set to ${chosen.name}.`);
+      } catch (err) {
+        toast(`Font not uploaded: ${err.message}`, 'error');
+      }
+    });
+    clear.addEventListener('click', async () => {
+      const res = await fetch(`/api/graphics/font/${key}`, { method: 'DELETE' });
+      if (res.ok) toast(`${label} font set back to the theme's.`);
+      else toast('The font couldn\'t be changed.', 'error');
+    });
+    row.append(file, upload, clear);
+    return row;
+  }));
+}
+
+function renderThemeSettings() {
+  const { theme, presets } = graphics;
+  const select = $('#theme-preset');
+  select.replaceChildren(...presets.map((p) => new Option(p.event ? `${p.name} (${p.event})` : p.name, p.id)));
+  select.value = theme.preset;
+  if (!$('#theme-colors').contains(document.activeElement)) {
+    for (const { key } of COLOR_ROLES) {
+      $(`#theme-color-${key}`).value = theme.colors[key];
+      $(`#theme-code-${key}`).textContent = theme.colors[key];
+      $(`#theme-color-${key}`).closest('.theme-color').dataset.changed = String(theme.colors[key] !== theme.presetColors[key]);
+    }
+  }
+  if (document.activeElement !== $('#theme-opacity')) $('#theme-opacity').value = theme.panelOpacity;
+  $('#theme-opacity-value').textContent = `${Math.round(theme.panelOpacity * 100)}% solid`;
+  for (const { key } of FONT_ROLES) {
+    const row = $(`.theme-font[data-role="${key}"]`);
+    const font = theme.fonts[key];
+    $('.theme-font-current', row).textContent = font.uploaded ? `Uploaded: ${font.name}` : `${font.family || 'Default'}, from the theme`;
+    $('.theme-font-clear', row).hidden = !font.uploaded;
+  }
+}
+
+$('#theme-opacity').addEventListener('input', () => {
+  $('#theme-opacity-value').textContent = `${Math.round($('#theme-opacity').value * 100)}% solid`;
+  saveThemeSoon();
+});
+
+$('#theme-preset').addEventListener('change', async () => {
+  try {
+    await request('graphics:theme', { preset: $('#theme-preset').value, colors: {}, panelOpacity: null });
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#theme-reset').addEventListener('click', async () => {
+  try {
+    await request('graphics:theme-reset');
+    toast('Colors set back to the theme\'s.');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+buildThemeSettings();
+
 /* ---------- Settings tab: section list ---------- */
 
 const sectionLinks = $$('.settings-nav a');
@@ -2042,6 +2498,14 @@ socket.on('timer', ({ serverNow: now, ...state }) => {
   timer = state;
   renderRunners();
   renderTimer();
+});
+socket.on('graphics', (state) => {
+  graphics = state;
+  renderGraphics();
+});
+socket.on('tiltify', (state) => {
+  tiltifyStatus = state;
+  renderTiltify();
 });
 socket.on('performers', (list) => {
   directory = list;

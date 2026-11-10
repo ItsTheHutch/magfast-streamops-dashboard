@@ -206,6 +206,10 @@ test('Reset All Data erases all data and settings, blanks every text file, and k
   const font = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]);
   await fetch(`http://127.0.0.1:${port}/api/timer-font`, { method: 'PUT', headers: { 'X-Filename': 'clock.woff2' }, body: font });
   await request(client, 'twitch:settings', { clientId: 'cid', clientSecret: 'shh' });
+  await request(client, 'graphics:omnibar', { messages: [{ id: 'a', text: 'Donate!' }] });
+  const png = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'dashboard', 'img', 'favicon-32.png'));
+  await fetch(`http://127.0.0.1:${port}/api/graphics/logo`, { method: 'PUT', headers: { 'X-Filename': 'logo.png' }, body: png });
+  await request(client, 'tiltify:settings', { clientId: 'tid', clientSecret: 'tsecret', campaign: '' });
   const read = (name) => fs.readFileSync(path.join(config.outputDir, name), 'utf8');
   assert.equal(read('live/title.txt'), 'Mega Man X');
 
@@ -233,4 +237,9 @@ test('Reset All Data erases all data and settings, blanks every text file, and k
   assert.equal(fs.existsSync(path.join(config.dataDir, 'twitch.json')), false, 'Twitch credentials erased');
   assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'twitch.json'), 'utf8')).clientId, 'cid');
   assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'settings.json'), 'utf8')).files['core.name'], 'live/title.txt');
+  // Broadcast graphics and Tiltify are erased too, and backed up with the uploaded logo.
+  for (const name of ['graphics.json', 'tiltify.json', 'graphics']) assert.equal(fs.existsSync(path.join(config.dataDir, name)), false, name);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'graphics.json'), 'utf8')).omnibar.messages[0].text, 'Donate!');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'tiltify.json'), 'utf8')).clientId, 'tid');
+  assert.equal(fs.readdirSync(path.join(backup, 'graphics')).length, 1);
 });

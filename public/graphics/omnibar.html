@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Omnibar</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="stylesheet" href="graphics.css">
+  <link rel="stylesheet" href="omnibar.css">
+  <!--
+    The Omnibar, for an OBS Browser source of 1920×1080 placed over the whole canvas. Add it once
+    and put it in each scene with Paste (Reference), so it keeps running through scene changes.
+    Milestone celebrations play above the bar, in the same source.
+  -->
+</head>
+<body>
+  <div class="stage">
+    <section class="celebration" id="celebration" hidden aria-live="polite">
+      <div class="celebration-burst"></div>
+      <div class="celebration-sparkles" id="sparkles"></div>
+      <img class="celebration-icon" id="celebrate-icon" alt="">
+      <div class="celebration-box">
+        <p class="celebration-title" id="celebrate-title"></p>
+        <p class="celebration-message" id="celebrate-message"></p>
+        <p class="celebration-amount" id="celebrate-amount"></p>
+      </div>
+    </section>
+
+    <footer class="omnibar">
+      <div class="ob-logos" id="logos"></div>
+      <div class="ob-ticker" id="ticker" data-kind="">
+        <span class="ob-label" id="ticker-label"></span>
+        <div class="ob-window"><span class="ob-text" id="ticker-text"></span></div>
+        <span class="ob-progress" id="ticker-progress" hidden><span></span></span>
+        <span class="ob-next" aria-hidden="true"></span>
+      </div>
+      <div class="ob-total" id="total">
+        <img class="ob-total-icon" id="total-icon" alt="">
+        <div class="ob-total-text">
+          <span class="ob-amount" id="amount"></span>
+          <span class="ob-total-label" id="total-label"></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="omnibar.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110">
+  <!-- A heart container: a red heart in a gold rim, with a shine on the left lobe. -->
+  <defs>
+    <radialGradient id="fill" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#ff8a8a"/>
+      <stop offset=".45" stop-color="#e2272f"/>
+      <stop offset="1" stop-color="#8e0d14"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b3"/>
+      <stop offset=".5" stop-color="#e3b347"/>
+      <stop offset="1" stop-color="#9a6514"/>
+    </linearGradient>
+  </defs>
+  <path d="M60 104C22 76 5 55 5 33 5 16 18 5 33 5c12 0 21 7 27 17C66 12 75 5 87 5c15 0 28 11 28 28 0 22-17 43-55 71z" fill="url(#fill)" stroke="url(#rim)" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M60 104C22 76 5 55 5 33 5 16 18 5 33 5c12 0 21 7 27 17C66 12 75 5 87 5c15 0 28 11 28 28 0 22-17 43-55 71z" fill="none" stroke="#5a3606" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="28" rx="11" ry="7" transform="rotate(-30 32 28)" fill="#fff" opacity=".55"/>
+</svg>

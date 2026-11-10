@@ -20,6 +20,7 @@
       <button class="tab" role="tab" data-tab="edit">Edit Segment</button>
       <button class="tab" role="tab" data-tab="schedule">Schedule</button>
       <button class="tab" role="tab" data-tab="performers">Performers</button>
+      <button class="tab" role="tab" data-tab="graphics">Graphics</button>
       <button class="tab" role="tab" data-tab="settings">Settings</button>
     </nav>
     <div id="conn" class="conn" data-state="connecting" role="status">Connecting…</div>
@@ -266,12 +267,95 @@
       </div>
     </section>
 
+    <!-- Graphics tab: what's on stream, and the Omnibar's content -->
+    <section id="tab-graphics" class="panel" role="tabpanel" hidden>
+      <div class="gfx-top">
+        <section class="setting-card gfx-scene" aria-labelledby="gfx-omnibar-title">
+          <header class="card-head">
+            <h2 id="gfx-omnibar-title">Omnibar</h2>
+            <p>The bar along the bottom of every scene: logos, the ticker and the donation total. Milestone celebrations play above it. This preview is live.</p>
+          </header>
+          <div class="gfx-preview" id="gfx-preview">
+            <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
+          </div>
+          <div class="gfx-source">
+            <label for="omnibar-url">Address for OBS</label>
+            <div class="copy-field">
+              <input id="omnibar-url" readonly spellcheck="false">
+              <button type="button" class="btn copy-btn" data-copy="omnibar-url" data-copy-name="Omnibar address" aria-label="Copy the Omnibar address"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
+            </div>
+            <p class="overlay-hint">In OBS, add a <strong>Browser</strong> source of 1920×1080 covering the whole canvas, above everything else. Put it in each scene with <strong>Paste (Reference)</strong>, so it keeps running through scene changes. <a id="omnibar-url-open" target="_blank" rel="noopener">Open it in a new tab</a></p>
+          </div>
+        </section>
+
+        <section class="setting-card gfx-total-card" aria-labelledby="gfx-total-title">
+          <header class="card-head">
+            <h2 id="gfx-total-title">Donation total</h2>
+          </header>
+          <p class="gfx-total" id="gfx-total">$0</p>
+          <p class="gfx-total-status" id="gfx-total-status"></p>
+          <label>Shown under the total<input id="gfx-total-label" maxlength="80" placeholder="raised for Child's Play"></label>
+          <div class="card-foot">
+            <a href="#settings" data-goto="settings" data-section="set-tiltify" class="text-link">Tiltify settings</a>
+            <button type="button" id="gfx-tiltify-refresh" class="btn">Check now</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="gfx-grid">
+        <section class="setting-card" aria-labelledby="gfx-ticker-title">
+          <header class="card-head">
+            <h2 id="gfx-ticker-title">Ticker</h2>
+            <p>Your messages, upcoming runs and incentives take turns, each written out like in-game dialogue. Changes show on stream as soon as you leave a field.</p>
+          </header>
+          <ul class="gfx-list" id="gfx-messages" aria-label="Ticker messages"></ul>
+          <form class="gfx-add" id="gfx-message-add" autocomplete="off">
+            <label class="grow">New message<input name="text" maxlength="240" placeholder="Donate at tiltify.com/@magfast to support Child's Play!"></label>
+            <button type="submit" class="btn">Add message</button>
+          </form>
+          <div class="gfx-options">
+            <label class="check-row"><input type="checkbox" id="gfx-show-upcoming"> Upcoming runs, from Next Segment and Future runs</label>
+            <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
+            <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
+          </div>
+        </section>
+
+        <section class="setting-card" aria-labelledby="gfx-milestones-title">
+          <header class="card-head">
+            <h2 id="gfx-milestones-title">Milestones</h2>
+            <p>When the total passes one, the Omnibar celebrates on stream. Previous marathon totals make good milestones.</p>
+          </header>
+          <ul class="gfx-list" id="gfx-milestones" aria-label="Milestones"></ul>
+          <form class="gfx-add gfx-milestone-add" id="gfx-milestone-add" autocomplete="off">
+            <label>Amount<input name="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="20000" required></label>
+            <label class="grow">Message<input name="message" maxlength="160" placeholder="We beat magFAST 2025's total!"></label>
+            <button type="submit" class="btn">Add milestone</button>
+          </form>
+        </section>
+
+        <section class="setting-card" aria-labelledby="gfx-logos-title">
+          <header class="card-head">
+            <h2 id="gfx-logos-title">Logos</h2>
+            <p>Shown one at a time on the left of the bar. Images with a transparent background look best: PNG, SVG or WebP, up to 5 MB.</p>
+          </header>
+          <ul class="gfx-logos" id="gfx-logos" aria-label="Logos, in the order they're shown"></ul>
+          <div class="card-foot">
+            <label class="interval">Show each logo for<input type="number" id="gfx-logo-seconds" min="4" max="120" step="1"> seconds</label>
+            <input type="file" id="gfx-logo-file" class="sr-only" tabindex="-1" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" multiple>
+            <button type="button" id="gfx-logo-upload" class="btn primary">Upload logos</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
     <!-- Settings tab -->
     <section id="tab-settings" class="panel settings-page" role="tabpanel" hidden>
       <nav class="settings-nav" aria-label="Settings sections">
         <a href="#settings" data-section="set-horaro">Horaro schedule</a>
         <a href="#settings" data-section="set-import">Performer import</a>
         <a href="#settings" data-section="set-twitch">Twitch</a>
+        <a href="#settings" data-section="set-tiltify">Tiltify</a>
+        <a href="#settings" data-section="set-theme">Broadcast theme</a>
         <a href="#settings" data-section="set-font">Timer font</a>
         <a href="#settings" data-section="set-deck">Stream Deck</a>
         <a href="#settings" data-section="set-files">OBS text files</a>
@@ -372,6 +456,53 @@
           </div>
         </form>
 
+        <form id="tiltify-settings" class="tiltify-settings setting-card" autocomplete="off" novalidate>
+          <header class="card-head" id="set-tiltify">
+            <h2>Tiltify</h2>
+            <p>The donation total, incentives and bid wars for the Omnibar, checked every 15 seconds. The total also sets off milestone celebrations.</p>
+          </header>
+          <div class="twitch-connection" id="tiltify-connection" data-connected="false">
+            <p id="tiltify-connection-text"></p>
+          </div>
+          <ol class="twitch-steps">
+            <li>In Tiltify's <a href="https://app.tiltify.com/developers" target="_blank" rel="noopener">developer hub</a>, create an application. Its Redirect URI isn't used here, so set it to <code>http://localhost</code>.</li>
+            <li>Paste its Client ID and Client Secret below, with the campaign's Tiltify link, and save.</li>
+          </ol>
+          <div class="twitch-creds">
+            <label>Client ID<input name="clientId" spellcheck="false"></label>
+            <label>Client Secret<input name="clientSecret" type="password" autocomplete="new-password" spellcheck="false"></label>
+          </div>
+          <label>Campaign <small>Its Tiltify link, like https://tiltify.com/@magfast/magfast-2026 (or https://tiltify.com/+team/campaign for a team campaign), or its ID.</small><input name="campaign" spellcheck="false"></label>
+          <div class="card-foot">
+            <button type="button" id="tiltify-forget" class="btn danger">Forget Tiltify settings</button>
+            <button type="submit" id="tiltify-save" class="btn primary">Save and check</button>
+          </div>
+        </form>
+
+        <form id="theme-settings" class="theme-settings setting-card" autocomplete="off" novalidate>
+          <header class="card-head" id="set-theme">
+            <h2>Broadcast theme</h2>
+            <p>The look of the stream's graphics, which changes each year. Colors and fonts apply on stream straight away; the dashboard keeps its own look.</p>
+          </header>
+          <div class="theme-preview" id="theme-preview">
+            <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
+          </div>
+          <label class="theme-pick">Theme<select id="theme-preset"></select></label>
+          <fieldset class="theme-colors">
+            <legend>Colors</legend>
+            <div class="theme-color-grid" id="theme-colors"></div>
+            <label class="theme-opacity">Panel see-through<input type="range" id="theme-opacity" min="0.4" max="1" step="0.01"><output id="theme-opacity-value"></output></label>
+          </fieldset>
+          <fieldset class="theme-fonts">
+            <legend>Fonts</legend>
+            <div id="theme-fonts"></div>
+          </fieldset>
+          <div class="card-foot">
+            <span></span>
+            <button type="button" id="theme-reset" class="btn">Use the theme's colors</button>
+          </div>
+        </form>
+
         <section class="font-settings setting-card" aria-labelledby="font-title">
           <header class="card-head" id="set-font">
             <h2 id="font-title">Timer font</h2>
@@ -447,7 +578,8 @@
             <li>Every performer in the directory</li>
             <li>The Live Segment, Next Segment, Future runs and the timer</li>
             <li>The imported schedule and the Horaro settings</li>
-            <li>Every setting on this page: the Twitch connection, the output folder, file locations and the uploaded timer font</li>
+            <li>Every setting on this page: the Twitch and Tiltify connections, the broadcast theme's colors and fonts, the output folder, file locations and the uploaded timer font</li>
+            <li>The Omnibar's ticker messages, milestones and logos</li>
           </ul>
           <p>Every OBS text file is written blank. A backup copy of everything is saved in <code>data/backups</code> first.</p>
           <button type="button" id="reset-all" class="btn danger-solid">Reset All Data</button>

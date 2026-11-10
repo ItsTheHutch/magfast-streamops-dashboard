@@ -18,7 +18,6 @@
     "clientId": "",
     "clientSecret": "",
     "campaignId": "",
-    "isTeamCampaign": false,
     "pollSeconds": 15
   },
   "twitch": {

@@ -15,3 +15,6 @@ Thumbs.db
 # Python caches (from the ui-ux-pro-max skill scripts)
 __pycache__/
 *.pyc
+
+# Licensed artwork in broadcast themes (game art belongs to its owners)
+themes/*/art/

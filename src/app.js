@@ -24,6 +24,8 @@ import { MacroError, macroAction } from './macros.js';
 import { RESET_WINDOW_MS } from '../public/shared/macros.js';
 import { timingSafeEqual } from 'node:crypto';
 import { FONT_TYPES, MAX_FONT_BYTES, checkFontUpload, fontPath, removeFontFiles, writeFontFile } from './timerFont.js';
+import { MAX_IMAGE_BYTES, createGraphics } from './graphics.js';
+import { createTiltify } from './tiltify.js';
 
 // Builds the HTTP + Socket.IO server without starting it, so tests can run it on a spare port.
 export function createApp(config) {
@@ -112,6 +114,40 @@ export function createApp(config) {
     if (JSON.stringify(twitchMessage()) !== before) io.emit('twitch', twitchMessage());
   }
 
+  /* Broadcast graphics (see src/graphics.js) and the Tiltify donation total (see src/tiltify.js). */
+  const graphics = createGraphics({ dataDir: config.dataDir, themesDir: config.themesDir ?? path.join(ROOT_DIR, 'themes') });
+  const graphicsMessage = () => graphics.status();
+  const tiltify = createTiltify({ dataDir: config.dataDir, config: config.tiltify });
+  const tiltifyMessage = () => tiltify.status();
+  let tiltifyTimer = null;
+  let tiltifyPolls = 0;
+
+  // Reads the total (and every fourth time, the incentives), and celebrates milestones it passes.
+  async function pollTiltify({ withIncentives = tiltifyPolls % 4 === 0 } = {}) {
+    tiltifyPolls++;
+    // updatedAt changes on every read, so it doesn't count as a change.
+    const comparable = () => JSON.stringify({ ...tiltifyMessage(), updatedAt: null });
+    const before = comparable();
+    const previous = tiltify.total()?.value ?? null;
+    await tiltify.refresh({ withIncentives });
+    const total = tiltify.total();
+    if (total) {
+      const { celebrate, changed } = graphics.passMilestones(previous, total.value);
+      if (changed) io.emit('graphics', graphicsMessage());
+      if (celebrate) io.emit('celebrate', celebration(celebrate));
+    }
+    if (comparable() !== before) io.emit('tiltify', tiltifyMessage());
+  }
+
+  const celebration = (milestone, { test = false } = {}) => ({
+    id: milestone.id,
+    amount: milestone.amount,
+    message: milestone.message,
+    currency: tiltify.total()?.currency ?? 'USD',
+    test,
+    at: Date.now(),
+  });
+
   // Dashboard buttons and Stream Deck macros both go through here.
   function runTimerAction(payload) {
     const timer = applyTimerAction(store.getTimer(), payload, { now: Date.now(), activeSlots: activeSlots() });
@@ -164,6 +200,41 @@ export function createApp(config) {
     io.emit('settings', settingsMessage());
     res.json({ ok: true });
   });
+
+  // Graphics uploads: the raw file is the request body, with its name in the X-Filename header.
+  const upload = (limit, handler) => [
+    express.raw({ type: () => true, limit }),
+    (req, res) => {
+      try {
+        const name = path.basename(decodeURIComponent(req.get('x-filename') ?? ''));
+        const result = handler(req, name, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+        io.emit('graphics', graphicsMessage());
+        res.json({ ok: true, ...result });
+      } catch (err) {
+        res.status(400).json({ ok: false, error: err.message });
+      }
+    },
+  ];
+  app.put('/api/graphics/logo', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ logo: graphics.addLogo(name, bytes) })));
+  app.put('/api/graphics/font/:role', ...upload(MAX_FONT_BYTES, (req, name, bytes) => ({ font: graphics.setFont(req.params.role, name, bytes) })));
+  app.delete('/api/graphics/font/:role', (req, res) => {
+    graphics.clearFont(req.params.role);
+    io.emit('graphics', graphicsMessage());
+    res.json({ ok: true });
+  });
+  app.use('/api/graphics', (err, req, res, next) => {
+    const error = err.type === 'entity.too.large' ? 'That file is too big: images can be up to 5 MB, fonts up to 10 MB.' : err.message;
+    res.status(err.status ?? 400).json({ ok: false, error });
+  });
+
+  // Uploaded files are served as-is, so an SVG can't run scripts here.
+  const sendAsset = (res, asset) => {
+    if (!asset) return res.sendStatus(404);
+    res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    res.type(asset.contentType).sendFile(asset.path);
+  };
+  app.get('/graphics-assets/logo/:id', (req, res) => sendAsset(res, graphics.logoAsset(req.params.id)));
+  app.get('/graphics-assets/font/:role', (req, res) => sendAsset(res, graphics.fontAsset(req.params.role)));
 
   // Twitch sign-in: Settings links to /auth/twitch/start, which sends the operator to Twitch; Twitch
   // sends them back to /auth/twitch/callback. Either way they land on Settings with the result.
@@ -224,6 +295,8 @@ export function createApp(config) {
 
   app.use('/shared', express.static(path.join(ROOT_DIR, 'public', 'shared')));
   app.use('/overlay', express.static(path.join(ROOT_DIR, 'public', 'overlay')));
+  app.use('/graphics', express.static(path.join(ROOT_DIR, 'public', 'graphics'), { extensions: ['html'] }));
+  app.use('/themes', express.static(config.themesDir ?? path.join(ROOT_DIR, 'themes'), { index: false }));
   app.use('/', express.static(path.join(ROOT_DIR, 'public', 'dashboard')));
 
   // Runs a socket request handler and replies through the client's ack callback.
@@ -250,8 +323,62 @@ export function createApp(config) {
     socket.emit('timer', timerMessage());
     socket.emit('schedule', scheduleMessage());
     socket.emit('twitch', twitchMessage());
+    socket.emit('graphics', graphicsMessage());
+    socket.emit('tiltify', tiltifyMessage());
 
     handle(socket, 'live:save', (payload) => commitLive(payload));
+
+    handle(socket, 'graphics:theme', (payload) => {
+      graphics.saveTheme(payload);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    handle(socket, 'graphics:theme-reset', () => {
+      graphics.resetThemeColors();
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    handle(socket, 'graphics:omnibar', (payload) => {
+      graphics.saveOmnibar(payload, tiltify.total()?.value ?? null);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    // The logos in their new order; any left out are deleted.
+    handle(socket, 'graphics:logos', (payload) => {
+      graphics.setLogos(payload?.ids);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    // Plays a milestone's celebration on every graphics page, live on stream.
+    handle(socket, 'graphics:celebrate', (payload) => {
+      const milestone = graphics.milestone(payload?.id);
+      if (!milestone) throw new Error('That milestone was deleted.');
+      io.emit('celebrate', celebration(milestone, { test: true }));
+      return {};
+    });
+
+    handle(socket, 'tiltify:settings', async (payload) => {
+      tiltify.saveSettings(payload ?? {});
+      await pollTiltify({ withIncentives: true });
+      io.emit('tiltify', tiltifyMessage());
+      return { error: tiltify.status().error };
+    });
+
+    handle(socket, 'tiltify:refresh', async () => {
+      await pollTiltify({ withIncentives: true });
+      io.emit('tiltify', tiltifyMessage());
+      return { error: tiltify.status().error };
+    });
+
+    handle(socket, 'tiltify:reset', () => {
+      tiltify.reset();
+      io.emit('tiltify', tiltifyMessage());
+      return {};
+    });
 
     handle(socket, 'schedule:refresh', () => scheduleSync.refresh());
 
@@ -319,6 +446,10 @@ export function createApp(config) {
       store.setTimerFont(null);
       twitch.reset();
       io.emit('twitch', twitchMessage());
+      graphics.reset();
+      tiltify.reset();
+      io.emit('graphics', graphicsMessage());
+      io.emit('tiltify', tiltifyMessage());
       textFiles.reset();
       const after = textFiles.clearAll(outputSettings());
       const errors = [...new Set([...before.errors, ...after.errors])];
@@ -396,12 +527,16 @@ export function createApp(config) {
         pollTwitch();
         twitchTimer = setInterval(pollTwitch, 60_000);
         twitchTimer.unref?.();
+        pollTiltify({ withIncentives: true });
+        tiltifyTimer = setInterval(pollTiltify, Math.max(5, config.tiltify?.pollSeconds ?? 15) * 1000);
+        tiltifyTimer.unref?.();
         resolve(server.address());
       }));
     },
     close() {
       scheduleSync.stop();
       clearInterval(twitchTimer);
+      clearInterval(tiltifyTimer);
       return new Promise((resolve) => io.close(() => resolve()));
     },
   };

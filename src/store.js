@@ -130,11 +130,14 @@ export function createStore(dataDir) {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').slice(0, 19);
       const folder = path.join(dataDir, 'backups', `${stamp}-${reason}`);
       fs.mkdirSync(folder, { recursive: true });
-      for (const file of [statePath, performersPath, settingsPath, schedulePath, path.join(dataDir, 'twitch.json')]) {
+      const files = [statePath, performersPath, settingsPath, schedulePath, ...['twitch', 'graphics', 'tiltify'].map((n) => path.join(dataDir, `${n}.json`))];
+      for (const file of files) {
         if (fs.existsSync(file)) fs.copyFileSync(file, path.join(folder, path.basename(file)));
       }
-      const fontsDir = path.join(dataDir, 'fonts');
-      if (fs.existsSync(fontsDir)) fs.cpSync(fontsDir, path.join(folder, 'fonts'), { recursive: true });
+      // Uploaded fonts and the graphics' logos and fonts.
+      for (const dir of ['fonts', 'graphics']) {
+        if (fs.existsSync(path.join(dataDir, dir))) fs.cpSync(path.join(dataDir, dir), path.join(folder, dir), { recursive: true });
+      }
       return folder;
     },
 
