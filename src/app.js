@@ -217,11 +217,19 @@ export function createApp(config) {
   ];
   app.put('/api/graphics/logo', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ logo: graphics.addLogo(name, bytes) })));
   app.put('/api/graphics/font/:role', ...upload(MAX_FONT_BYTES, (req, name, bytes) => ({ font: graphics.setFont(req.params.role, name, bytes) })));
-  app.delete('/api/graphics/font/:role', (req, res) => {
-    graphics.clearFont(req.params.role);
-    io.emit('graphics', graphicsMessage());
-    res.json({ ok: true });
-  });
+  app.put('/api/graphics/icon/:role', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.setIcon(req.params.role, name, bytes) })));
+  // Go back to the theme's own font or icon.
+  const revert = (fn) => (req, res) => {
+    try {
+      fn(req.params.role);
+      io.emit('graphics', graphicsMessage());
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  };
+  app.delete('/api/graphics/font/:role', revert(graphics.revertFont));
+  app.delete('/api/graphics/icon/:role', revert(graphics.revertIcon));
   app.use('/api/graphics', (err, req, res, next) => {
     const error = err.type === 'entity.too.large' ? 'That file is too big: images can be up to 5 MB, fonts up to 10 MB.' : err.message;
     res.status(err.status ?? 400).json({ ok: false, error });
@@ -235,6 +243,7 @@ export function createApp(config) {
   };
   app.get('/graphics-assets/logo/:id', (req, res) => sendAsset(res, graphics.logoAsset(req.params.id)));
   app.get('/graphics-assets/font/:role', (req, res) => sendAsset(res, graphics.fontAsset(req.params.role)));
+  app.get('/graphics-assets/icon/:role', (req, res) => sendAsset(res, graphics.iconAsset(req.params.role)));
 
   // Twitch sign-in: Settings links to /auth/twitch/start, which sends the operator to Twitch; Twitch
   // sends them back to /auth/twitch/callback. Either way they land on Settings with the result.
@@ -335,7 +344,31 @@ export function createApp(config) {
     });
 
     handle(socket, 'graphics:theme-reset', () => {
-      graphics.resetThemeColors();
+      graphics.revertTheme();
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    handle(socket, 'graphics:theme-select', (payload) => {
+      graphics.selectTheme(payload ?? {});
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    handle(socket, 'graphics:theme-save-as', (payload) => {
+      const saved = graphics.saveThemeAs(payload?.name);
+      io.emit('graphics', graphicsMessage());
+      return { theme: { id: saved.id, name: saved.name } };
+    });
+
+    handle(socket, 'graphics:theme-save', () => {
+      const saved = graphics.updateSavedTheme();
+      io.emit('graphics', graphicsMessage());
+      return { theme: { id: saved.id, name: saved.name } };
+    });
+
+    handle(socket, 'graphics:theme-delete', (payload) => {
+      graphics.deleteSavedTheme(payload?.id);
       io.emit('graphics', graphicsMessage());
       return {};
     });
@@ -372,6 +405,13 @@ export function createApp(config) {
       await pollTiltify({ withIncentives: true });
       io.emit('tiltify', tiltifyMessage());
       return { error: tiltify.status().error };
+    });
+
+    // A test amount shown in place of the total (null for the real total again).
+    handle(socket, 'tiltify:test-total', (payload) => {
+      tiltify.setTestTotal(payload?.value ?? null);
+      io.emit('tiltify', tiltifyMessage());
+      return {};
     });
 
     handle(socket, 'tiltify:reset', () => {

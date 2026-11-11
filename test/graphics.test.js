@@ -53,11 +53,14 @@ test('Omnibar settings are cleaned up', () => {
     messages: [{ id: 'a', text: '  hi  ' }, { id: '', text: 'no id' }, { id: 'b', text: '   ' }],
     itemSeconds: 1,
     logoSeconds: 999,
+    scrollSpeed: 5,
     milestones: [{ id: 'm2', amount: '20000' }, { id: 'm1', amount: 15000.555, message: 'x' }, { id: 'm3', amount: -5 }],
   });
   assert.deepEqual(o.messages, [{ id: 'a', text: 'hi', on: true }]);
   assert.equal(o.itemSeconds, 4);
   assert.equal(o.logoSeconds, 120);
+  assert.equal(o.scrollSpeed, 60);
+  assert.equal(normalizeOmnibar({}).scrollSpeed, 170);
   assert.deepEqual(o.milestones.map((m) => [m.id, m.amount]), [['m1', 15000.56], ['m2', 20000]]);
   assert.equal(formatMoney(18250.99), '$18,250');
   assert.equal(formatMoney(18250.5, 'USD', { cents: true }), '$18,250.50');
@@ -89,9 +92,11 @@ test('graphics: presets, theme colors, and milestones that celebrate once', (t) 
   assert.deepEqual(stored.theme.colors, { accent: '#ff0000' });
   assert.equal(graphics.status().theme.colors.accent, '#ff0000');
   assert.equal(graphics.status().theme.colors.panel, oot.colors.panel);
-  assert.throws(() => graphics.saveTheme({ preset: 'nope' }), /isn't installed/);
-  graphics.resetThemeColors();
+  assert.equal(graphics.status().theme.changed, true);
+  assert.throws(() => graphics.selectTheme({ kind: 'built-in', id: 'nope' }), /isn't installed/);
+  graphics.revertTheme();
   assert.equal(graphics.status().theme.colors.accent, oot.colors.accent);
+  assert.equal(graphics.status().theme.changed, false);
 
   graphics.saveOmnibar({ milestones: [{ id: 'low', amount: 100 }, { id: 'mid', amount: 500 }, { id: 'high', amount: 1000 }] }, null);
   // The first total ever read celebrates nothing, but counts what's below it as passed.
@@ -110,7 +115,7 @@ test('graphics: presets, theme colors, and milestones that celebrate once', (t) 
   assert.equal(createGraphics({ dataDir, themesDir: THEMES }).status().omnibar.milestones.length, 5);
 });
 
-test('graphics uploads: logos and fonts are checked, ordered and deleted', (t) => {
+test('graphics uploads: logos, fonts and icons are checked, ordered and deleted', (t) => {
   const dataDir = tempDir(t);
   const graphics = createGraphics({ dataDir, themesDir: THEMES });
   const png = fs.readFileSync(path.join(ROOT_DIR, 'public', 'dashboard', 'img', 'favicon-32.png'));
@@ -135,8 +140,97 @@ test('graphics uploads: logos and fonts are checked, ordered and deleted', (t) =
   graphics.setFont('display', 'Hylia.woff2', font);
   assert.equal(graphics.status().theme.fonts.display.uploaded, true);
   assert.match(graphics.status().theme.fonts.display.url, /^\/graphics-assets\/font\/display\?v=\d+$/);
-  graphics.clearFont('display');
+  graphics.revertFont('display');
   assert.deepEqual(graphics.status().theme.fonts.display, { uploaded: false, family: 'Cinzel Variable' });
+
+  // Icons: the theme's own, replaced by an upload, then back.
+  assert.deepEqual(graphics.status().theme.icons.total, { uploaded: false, url: '/themes/oot-2026/rupee.svg' });
+  assert.throws(() => graphics.setIcon('total', 'coin.png', svg), /isn't a valid \.png/);
+  assert.throws(() => graphics.setIcon('nope', 'coin.png', png), /no icon of that kind/);
+  graphics.setIcon('total', 'coin.png', png);
+  let icon = graphics.status().theme.icons.total;
+  assert.equal(icon.uploaded, true);
+  assert.equal(icon.fromTheme, false);
+  assert.match(icon.url, /^\/graphics-assets\/icon\/total\?v=\d+$/);
+  assert.equal(graphics.status().theme.changed, true);
+  assert.equal(graphics.iconAsset('total').contentType, 'image/png');
+  graphics.setIcon('total', 'coin.svg', svg);
+  assert.deepEqual(fs.readdirSync(graphics.uploadsDir).filter((f) => f.startsWith('icon-')), ['icon-total.svg'], 'the old icon file is removed');
+  graphics.revertIcon('total');
+  icon = graphics.status().theme.icons.total;
+  assert.deepEqual(icon, { uploaded: false, url: '/themes/oot-2026/rupee.svg' });
+  assert.equal(graphics.iconAsset('total'), null);
+  assert.equal(graphics.status().theme.changed, false);
+});
+
+test('saved themes: save as new, update, switch and delete, without changing the built-in one', (t) => {
+  const dataDir = tempDir(t);
+  const graphics = createGraphics({ dataDir, themesDir: THEMES });
+  const oot = readPresets(THEMES).get('oot-2026');
+  const font = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]);
+
+  const png = fs.readFileSync(path.join(ROOT_DIR, 'public', 'dashboard', 'img', 'favicon-32.png'));
+
+  // Change the built-in theme's look, then save it as a new theme.
+  graphics.saveTheme({ colors: { accent: '#ff3366' }, panelOpacity: 0.6 });
+  graphics.setFont('display', 'Hylia.woff2', font);
+  graphics.setIcon('total', 'coin.png', png);
+  assert.throws(() => graphics.updateSavedTheme(), /Built-in themes can't be changed/);
+  assert.throws(() => graphics.saveThemeAs('ocarina of time'), /already a theme called/);
+  assert.throws(() => graphics.saveThemeAs('  '), /Give the theme a name/);
+  const saved = graphics.saveThemeAs('magFAST 2027');
+  let status = graphics.status();
+  assert.equal(status.theme.saved, saved.id);
+  assert.equal(status.theme.name, 'magFAST 2027');
+  assert.equal(status.theme.changed, false, 'nothing unsaved straight after saving');
+  assert.equal(status.theme.colors.accent, '#ff3366');
+  assert.equal(status.theme.panelOpacity, 0.6);
+  assert.equal(status.theme.fonts.display.fromTheme, true);
+  assert.equal(status.theme.icons.total.fromTheme, true);
+  assert.deepEqual(status.themes.map((x) => [x.kind, x.name]), [['built-in', 'Ocarina of Time'], ['saved', 'magFAST 2027']]);
+  assert.throws(() => graphics.saveThemeAs('MAGFAST 2027'), /already a theme called/);
+
+  // The built-in theme is untouched.
+  graphics.selectTheme({ kind: 'built-in', id: 'oot-2026' });
+  status = graphics.status();
+  assert.equal(status.theme.saved, null);
+  assert.equal(status.theme.colors.accent, oot.colors.accent);
+  assert.equal(status.theme.fonts.display.uploaded, false);
+  assert.equal(status.theme.icons.total.url, '/themes/oot-2026/rupee.svg');
+  assert.equal(status.theme.changed, false);
+
+  // Back to the saved theme: its colors and its copy of the font come back.
+  graphics.selectTheme({ kind: 'saved', id: saved.id });
+  status = graphics.status();
+  assert.equal(status.theme.colors.accent, '#ff3366');
+  assert.equal(status.theme.fonts.display.name, 'Hylia.woff2');
+  assert.ok(fs.existsSync(graphics.fontAsset('display').path));
+  assert.equal(status.theme.icons.total.name, 'coin.png');
+  assert.ok(fs.existsSync(graphics.iconAsset('total').path));
+
+  // Changes to a saved theme can be saved into it, or undone.
+  graphics.saveTheme({ colors: { ...status.theme.colors, money: '#00ff00' }, panelOpacity: 0.6 });
+  assert.equal(graphics.status().theme.changed, true);
+  graphics.revertTheme();
+  assert.equal(graphics.status().theme.colors.money, oot.colors.money);
+  graphics.saveTheme({ colors: { ...status.theme.colors, money: '#00ff00' }, panelOpacity: 0.6 });
+  graphics.updateSavedTheme();
+  assert.equal(graphics.status().theme.changed, false);
+  assert.equal(graphics.status().theme.baseColors.money, '#00ff00');
+
+  // Saved themes survive a restart.
+  const again = createGraphics({ dataDir, themesDir: THEMES }).status();
+  assert.equal(again.theme.name, 'magFAST 2027');
+  assert.equal(again.theme.colors.money, '#00ff00');
+
+  // Deleting the theme in use goes back to the built-in theme it was based on.
+  graphics.deleteSavedTheme(saved.id);
+  status = graphics.status();
+  assert.equal(status.theme.saved, null);
+  assert.equal(status.theme.name, 'Ocarina of Time');
+  assert.equal(status.theme.fonts.display.uploaded, false);
+  assert.equal(status.themes.length, 1);
+  assert.equal(fs.existsSync(path.join(dataDir, 'graphics', 'themes', saved.id)), false);
 });
 
 test('Tiltify campaign links and IDs', () => {
@@ -218,6 +312,18 @@ test('Tiltify: finds a team campaign, reads the total and incentives, and keeps 
   assert.equal(createTiltify({ dataDir, config: { apiBase: fake.base } }).total().value, 1234.5, 'the total is kept for after a restart');
 
   assert.throws(() => tiltify.saveSettings({ campaign: 'not a link' }), /Tiltify link/);
+
+  // A test amount shows in place of the total, but isn't the real total and isn't kept.
+  tiltify.setTestTotal('12345.678');
+  status = tiltify.status();
+  assert.deepEqual(status.total, { value: 12345.68, currency: 'USD' });
+  assert.equal(status.testTotal, 12345.68);
+  assert.equal(status.realTotal.value, 1234.5);
+  assert.equal(tiltify.total().value, 1234.5);
+  assert.equal(createTiltify({ dataDir, config: { apiBase: fake.base } }).status().testTotal, null);
+  assert.throws(() => tiltify.setTestTotal(-1), /0 or more/);
+  tiltify.setTestTotal(null);
+  assert.equal(tiltify.status().total.value, 1234.5);
 });
 
 test('the server celebrates a milestone when the total passes it, and serves uploads safely', async (t) => {
@@ -242,6 +348,15 @@ test('the server celebrates a milestone when the total passes it, and serves upl
   await request('tiltify:refresh');
   await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(celebrations.map((c) => [c.id, c.amount, c.message, c.test]), [['m', 1000, 'Four digits!', false]]);
+
+  // A test amount above a milestone doesn't pass it.
+  await request('graphics:omnibar', { milestones: [{ id: 'm', amount: 1000, message: 'Four digits!' }, { id: 'big', amount: 50000 }] });
+  await request('tiltify:test-total', { value: 99999 });
+  await request('tiltify:refresh');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(celebrations.length, 1);
+  assert.equal((await request('graphics:omnibar', {})).ok, true);
+  await request('tiltify:test-total', { value: null });
 
   // A test play from the dashboard.
   await request('graphics:celebrate', { id: 'm' });

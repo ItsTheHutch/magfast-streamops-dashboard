@@ -273,7 +273,7 @@
         <section class="setting-card gfx-scene" aria-labelledby="gfx-omnibar-title">
           <header class="card-head">
             <h2 id="gfx-omnibar-title">Omnibar</h2>
-            <p>The bar along the bottom of every scene: logos, the ticker and the donation total. Milestone celebrations play above it. This preview is live.</p>
+            <p>The bar along the bottom of every scene: logos, the ticker and the donation total. Milestone celebrations play in the middle, in the ticker's place. This preview is live.</p>
           </header>
           <div class="gfx-preview" id="gfx-preview">
             <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
@@ -295,6 +295,18 @@
           <p class="gfx-total" id="gfx-total">$0</p>
           <p class="gfx-total-status" id="gfx-total-status"></p>
           <label>Shown under the total<input id="gfx-total-label" maxlength="80" placeholder="raised for Child's Play"></label>
+          <form class="gfx-test-total" id="gfx-test-total" autocomplete="off" novalidate>
+            <label>Test amount <small>Shows on every Omnibar, OBS included, in place of the real total until you go back. Milestones aren't celebrated for it.</small>
+              <span class="gfx-test-row">
+                <input name="value" type="number" min="0" step="any" inputmode="decimal" placeholder="12345">
+                <button type="submit" class="btn">Show test amount</button>
+              </span>
+            </label>
+            <p class="gfx-test-state" id="gfx-test-state" hidden>
+              <span id="gfx-test-text"></span>
+              <button type="button" id="gfx-test-clear" class="btn primary">Back to the real total</button>
+            </p>
+          </form>
           <div class="card-foot">
             <a href="#settings" data-goto="settings" data-section="set-tiltify" class="text-link">Tiltify settings</a>
             <button type="button" id="gfx-tiltify-refresh" class="btn">Check now</button>
@@ -317,6 +329,14 @@
             <label class="check-row"><input type="checkbox" id="gfx-show-upcoming"> Upcoming runs, from Next Segment and Future runs</label>
             <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
             <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
+            <label class="gfx-speed">Scroll speed <small>How fast a line too long for the bar slides along once it's written out to the edge.</small>
+              <span class="gfx-speed-row">
+                <span aria-hidden="true">Slower</span>
+                <input type="range" id="gfx-scroll-speed" step="10">
+                <span aria-hidden="true">Faster</span>
+                <output id="gfx-scroll-speed-value"></output>
+              </span>
+            </label>
           </div>
         </section>
 
@@ -482,12 +502,15 @@
         <form id="theme-settings" class="theme-settings setting-card" autocomplete="off" novalidate>
           <header class="card-head" id="set-theme">
             <h2>Broadcast theme</h2>
-            <p>The look of the stream's graphics, which changes each year. Colors and fonts apply on stream straight away; the dashboard keeps its own look.</p>
+            <p>The look of the stream's graphics, which changes each year. Colors, fonts and icons apply on stream straight away; the dashboard keeps its own look. Built-in themes never change: to keep your changes, save them as a new theme.</p>
           </header>
           <div class="theme-preview" id="theme-preview">
             <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
           </div>
-          <label class="theme-pick">Theme<select id="theme-preset"></select></label>
+          <div class="theme-pick">
+            <label>Theme<select id="theme-select"></select></label>
+            <p class="theme-state" id="theme-state" aria-live="polite"></p>
+          </div>
           <fieldset class="theme-colors">
             <legend>Colors</legend>
             <div class="theme-color-grid" id="theme-colors"></div>
@@ -497,9 +520,17 @@
             <legend>Fonts</legend>
             <div id="theme-fonts"></div>
           </fieldset>
+          <fieldset class="theme-fonts theme-icons">
+            <legend>Icons</legend>
+            <div id="theme-icons"></div>
+          </fieldset>
           <div class="card-foot">
-            <span></span>
-            <button type="button" id="theme-reset" class="btn">Use the theme's colors</button>
+            <button type="button" id="theme-delete" class="btn danger" hidden>Delete theme</button>
+            <div class="theme-actions">
+              <button type="button" id="theme-reset" class="btn">Undo changes</button>
+              <button type="button" id="theme-save" class="btn" hidden>Save changes</button>
+              <button type="button" id="theme-save-as" class="btn primary">Save as new theme</button>
+            </div>
           </div>
         </form>
 
@@ -653,6 +684,19 @@
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn">Cancel</button>
         <button type="submit" value="confirm" id="confirm-ok" class="btn primary" autofocus></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="theme-save-dialog" class="dialog" aria-labelledby="theme-save-title">
+    <form method="dialog" id="theme-save-form" autocomplete="off">
+      <h2 id="theme-save-title">Save as a new theme</h2>
+      <p id="theme-save-body"></p>
+      <label>Name<input name="name" maxlength="60" required placeholder="magFAST 2027"></label>
+      <p class="field-error" id="theme-save-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn primary">Save theme</button>
       </div>
     </form>
   </dialog>

@@ -27,7 +27,7 @@ import { TITLE_MAX, TITLE_PLACEHOLDERS, fillTitle, unknownPlaceholders } from '/
 import { MACROS } from '/shared/macros.js';
 import { SPREADSHEET_TYPES, SpreadsheetError, readSpreadsheet } from '/shared/spreadsheet.js';
 import { TEMPLATE_CSV, performersFromRows, planImport } from '/shared/performerImport.js';
-import { COLOR_ROLES, FONT_ROLES, formatMoney } from '/shared/graphics.js';
+import { COLOR_ROLES, FONT_ROLES, ICON_ROLES, SCROLL_SPEED, formatMoney } from '/shared/graphics.js';
 
 /* global io */
 const socket = io();
@@ -1905,6 +1905,8 @@ function renderGraphics() {
   $('#gfx-show-incentives').checked = omnibar.showIncentives;
   if (document.activeElement !== $('#gfx-item-seconds')) $('#gfx-item-seconds').value = omnibar.itemSeconds;
   if (document.activeElement !== $('#gfx-logo-seconds')) $('#gfx-logo-seconds').value = omnibar.logoSeconds;
+  if (document.activeElement !== $('#gfx-scroll-speed')) $('#gfx-scroll-speed').value = omnibar.scrollSpeed;
+  showScrollSpeed(omnibar.scrollSpeed);
   renderMessages(omnibar.messages);
   renderMilestones(omnibar.milestones);
   renderLogos(graphics.logos);
@@ -1969,12 +1971,24 @@ $('#gfx-item-seconds').addEventListener('change', (e) => saveOmnibar({ itemSecon
 $('#gfx-logo-seconds').addEventListener('change', (e) => saveOmnibar({ logoSeconds: Number(e.target.value) }));
 $('#gfx-total-label').addEventListener('change', (e) => saveOmnibar({ totalLabel: e.target.value }));
 
+// Scroll speed: saved as the slider moves (a moment after it stops), so the preview shows it.
+Object.assign($('#gfx-scroll-speed'), { min: SCROLL_SPEED.min, max: SCROLL_SPEED.max });
+function showScrollSpeed(value) {
+  $('#gfx-scroll-speed-value').textContent = `${value} px/s${Number(value) === SCROLL_SPEED.default ? ' (default)' : ''}`;
+}
+let speedTimer = null;
+$('#gfx-scroll-speed').addEventListener('input', (e) => {
+  showScrollSpeed(e.target.value);
+  clearTimeout(speedTimer);
+  speedTimer = setTimeout(() => saveOmnibar({ scrollSpeed: Number(e.target.value) }), 250);
+});
+
 /* Milestones */
 
 function renderMilestones(milestones) {
   const list = $('#gfx-milestones');
   if (editing(list)) return;
-  const total = tiltifyStatus?.total?.value ?? null;
+  const total = tiltifyStatus?.realTotal?.value ?? null;
   list.replaceChildren(...milestones.map((m) => {
     const li = document.createElement('li');
     li.className = 'gfx-item gfx-milestone';
@@ -2120,6 +2134,12 @@ $('#gfx-logo-file').addEventListener('change', async () => {
 function renderTiltify() {
   const t = tiltifyStatus;
   $('#gfx-total').textContent = t?.total ? money(t.total.value, { cents: true }) : money(0, { cents: true });
+  const testing = t?.testTotal !== null && t?.testTotal !== undefined;
+  $('#gfx-total').dataset.test = String(testing);
+  $('#gfx-test-state').hidden = !testing;
+  $('#gfx-test-text').textContent = testing
+    ? `On stream now: ${money(t.testTotal, { cents: true })}, a test amount. The real total is ${money(t.realTotal?.value ?? 0, { cents: true })}.`
+    : '';
   const status = $('#gfx-total-status');
   status.dataset.state = !t?.configured ? 'off' : t.error ? 'error' : 'ok';
   status.textContent = !t?.configured
@@ -2135,7 +2155,7 @@ function renderTiltify() {
     ? 'Not set up yet.'
     : t.error
       ? t.error
-      : `Reading ${t.campaignName || 'the campaign'}: ${money(t.total?.value ?? 0, { cents: true })} raised so far.`;
+      : `Reading ${t.campaignName || 'the campaign'}: ${money(t.realTotal?.value ?? 0, { cents: true })} raised so far.`;
 
   // Fields being typed in are left alone.
   const { clientId, campaign, clientSecret } = $('#tiltify-settings').elements;
@@ -2145,6 +2165,27 @@ function renderTiltify() {
   clientSecret.placeholder = t?.hasSecret ? 'Saved. Leave blank to keep it.' : '';
   if (graphics) renderMilestones(graphics.omnibar.milestones);
 }
+
+async function setTestTotal(value) {
+  try {
+    await request('tiltify:test-total', { value });
+    toast(value === null ? 'Back to the real total.' : `Showing ${money(value, { cents: true })} on stream as a test.`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+$('#gfx-test-total').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = e.target.elements.value;
+  const value = Number(input.value);
+  if (input.value.trim() === '' || !Number.isFinite(value) || value < 0) {
+    toast('Type the amount to test, like 12345.', 'error');
+    return input.focus();
+  }
+  setTestTotal(value);
+});
+$('#gfx-test-clear').addEventListener('click', () => setTestTotal(null));
 
 $('#gfx-tiltify-refresh').addEventListener('click', async () => {
   try {
@@ -2193,7 +2234,7 @@ function saveThemeSoon() {
   themeTimer = setTimeout(async () => {
     const colors = Object.fromEntries(COLOR_ROLES.map(({ key }) => [key, $(`#theme-color-${key}`).value]));
     try {
-      await request('graphics:theme', { preset: $('#theme-preset').value, colors, panelOpacity: Number($('#theme-opacity').value) });
+      await request('graphics:theme', { colors, panelOpacity: Number($('#theme-opacity').value) });
     } catch (err) {
       toast(`Theme not saved: ${err.message}`, 'error');
     }
@@ -2218,57 +2259,107 @@ function buildThemeSettings() {
     return row;
   }));
 
-  $('#theme-fonts').replaceChildren(...FONT_ROLES.map(({ key, label, hint }) => {
-    const row = document.createElement('div');
-    row.className = 'theme-font';
-    row.dataset.role = key;
-    row.innerHTML = '<div class="theme-font-about"><strong></strong><small></small><span class="theme-font-current"></span></div>';
-    $('strong', row).textContent = label;
-    $('small', row).textContent = hint;
-    const file = Object.assign(document.createElement('input'), { type: 'file', className: 'sr-only', tabIndex: -1, accept: '.woff2,.woff,.ttf,.otf' });
-    const upload = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Upload font' });
-    const clear = Object.assign(document.createElement('button'), { type: 'button', className: 'btn theme-font-clear', textContent: 'Use the theme\'s font' });
-    upload.addEventListener('click', () => file.click());
-    file.addEventListener('change', async () => {
-      const chosen = file.files[0];
-      file.value = '';
-      if (!chosen) return;
-      try {
-        await uploadGraphic(`/api/graphics/font/${key}`, chosen);
-        toast(`${label} font set to ${chosen.name}.`);
-      } catch (err) {
-        toast(`Font not uploaded: ${err.message}`, 'error');
-      }
-    });
-    clear.addEventListener('click', async () => {
-      const res = await fetch(`/api/graphics/font/${key}`, { method: 'DELETE' });
-      if (res.ok) toast(`${label} font set back to the theme's.`);
-      else toast('The font couldn\'t be changed.', 'error');
-    });
-    row.append(file, upload, clear);
-    return row;
-  }));
+  $('#theme-fonts').replaceChildren(...FONT_ROLES.map((role) => themeUploadRow(role, 'font')));
+  $('#theme-icons').replaceChildren(...ICON_ROLES.map((role) => themeUploadRow(role, 'icon')));
 }
 
+// A font or icon of the theme's, with buttons to upload a replacement and to go back to the theme's own.
+function themeUploadRow({ key, label, hint }, kind) {
+  const accept = kind === 'font' ? '.woff2,.woff,.ttf,.otf' : '.svg,.png,.webp,.gif,.jpg,.jpeg';
+  const row = document.createElement('div');
+  row.className = 'theme-font';
+  row.dataset.kind = kind;
+  row.dataset.role = key;
+  row.innerHTML = '<div class="theme-font-about"><strong></strong><small></small><span class="theme-font-current"></span></div>';
+  if (kind === 'icon') {
+    const preview = Object.assign(document.createElement('span'), { className: 'theme-icon-preview' });
+    preview.append(Object.assign(new Image(), { alt: '' }));
+    row.prepend(preview);
+  }
+  $('strong', row).textContent = label;
+  $('small', row).textContent = hint;
+  const file = Object.assign(document.createElement('input'), { type: 'file', className: 'sr-only', tabIndex: -1, accept });
+  const upload = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: kind === 'font' ? 'Upload font' : 'Upload image' });
+  upload.setAttribute('aria-label', `${upload.textContent} for ${label}`);
+  const clear = Object.assign(document.createElement('button'), { type: 'button', className: 'btn theme-font-clear', textContent: `Use the theme's ${kind}` });
+  upload.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const chosen = file.files[0];
+    file.value = '';
+    if (!chosen) return;
+    try {
+      await uploadGraphic(`/api/graphics/${kind}/${key}`, chosen);
+      toast(`${label} ${kind} set to ${chosen.name}.`);
+    } catch (err) {
+      toast(`${kind === 'font' ? 'Font' : 'Icon'} not uploaded: ${err.message}`, 'error');
+    }
+  });
+  clear.addEventListener('click', async () => {
+    const res = await fetch(`/api/graphics/${kind}/${key}`, { method: 'DELETE' });
+    if (res.ok) toast(`${label} ${kind} set back to the theme's own.`);
+    else toast(`The ${kind} couldn't be changed.`, 'error');
+  });
+  row.append(file, upload, clear);
+  return row;
+}
+
+const themeValue = (theme) => (theme.saved ? `saved:${theme.saved}` : `built-in:${theme.preset}`);
+
 function renderThemeSettings() {
-  const { theme, presets } = graphics;
-  const select = $('#theme-preset');
-  select.replaceChildren(...presets.map((p) => new Option(p.event ? `${p.name} (${p.event})` : p.name, p.id)));
-  select.value = theme.preset;
+  const { theme, themes } = graphics;
+  const select = $('#theme-select');
+  const group = (label, kind) => {
+    const list = themes.filter((t) => t.kind === kind);
+    if (!list.length) return [];
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = label;
+    optgroup.append(...list.map((t) => new Option(
+      kind === 'built-in' ? (t.event ? `${t.name} (${t.event})` : t.name) : `${t.name} (based on ${t.basedOn})`,
+      `${kind}:${t.id}`,
+    )));
+    return [optgroup];
+  };
+  select.replaceChildren(...group('Built in', 'built-in'), ...group('Saved', 'saved'));
+  select.value = themeValue(theme);
+
+  const state = $('#theme-state');
+  state.dataset.changed = String(theme.changed);
+  state.textContent = theme.changed
+    ? (theme.saved ? `Changed from ${theme.name}. Save the changes, or save them as a new theme.` : `Changed from ${theme.name}, which stays as it is. Save as a new theme to keep these changes.`)
+    : (theme.saved ? `Your saved theme, based on ${theme.presetName}.` : 'Built-in theme.');
+  $('#theme-reset').disabled = !theme.changed;
+  $('#theme-save').hidden = !theme.saved;
+  $('#theme-save').disabled = !theme.changed;
+  $('#theme-save').textContent = theme.saved ? `Save changes to ${theme.name}` : 'Save changes';
+  $('#theme-delete').hidden = !theme.saved;
+
   if (!$('#theme-colors').contains(document.activeElement)) {
     for (const { key } of COLOR_ROLES) {
       $(`#theme-color-${key}`).value = theme.colors[key];
       $(`#theme-code-${key}`).textContent = theme.colors[key];
-      $(`#theme-color-${key}`).closest('.theme-color').dataset.changed = String(theme.colors[key] !== theme.presetColors[key]);
+      $(`#theme-color-${key}`).closest('.theme-color').dataset.changed = String(theme.colors[key] !== theme.baseColors[key]);
     }
   }
   if (document.activeElement !== $('#theme-opacity')) $('#theme-opacity').value = theme.panelOpacity;
   $('#theme-opacity-value').textContent = `${Math.round(theme.panelOpacity * 100)}% solid`;
   for (const { key } of FONT_ROLES) {
-    const row = $(`.theme-font[data-role="${key}"]`);
+    const row = $(`.theme-font[data-kind="font"][data-role="${key}"]`);
     const font = theme.fonts[key];
-    $('.theme-font-current', row).textContent = font.uploaded ? `Uploaded: ${font.name}` : `${font.family || 'Default'}, from the theme`;
-    $('.theme-font-clear', row).hidden = !font.uploaded;
+    $('.theme-font-current', row).textContent = !font.uploaded ? `${font.family || 'Default'}, the theme's own`
+      : font.fromTheme ? `${font.name}, saved with this theme` : `Uploaded: ${font.name}`;
+    $('.theme-font-clear', row).hidden = !font.uploaded || font.fromTheme;
+  }
+  for (const { key } of ICON_ROLES) {
+    const row = $(`.theme-font[data-kind="icon"][data-role="${key}"]`);
+    const icon = theme.icons[key];
+    const img = $('.theme-icon-preview img', row);
+    if (icon.url) {
+      if (img.getAttribute('src') !== icon.url) img.src = icon.url;
+    } else img.removeAttribute('src');
+    $('.theme-icon-preview', row).style.setProperty('--icon-panel', theme.colors.panel);
+    $('.theme-font-current', row).textContent = !icon.uploaded ? (icon.url ? 'The theme\'s own' : 'None: this theme has no icon here')
+      : icon.fromTheme ? `${icon.name}, saved with this theme` : `Uploaded: ${icon.name}`;
+    $('.theme-font-clear', row).hidden = !icon.uploaded || icon.fromTheme;
   }
 }
 
@@ -2277,20 +2368,90 @@ $('#theme-opacity').addEventListener('input', () => {
   saveThemeSoon();
 });
 
-$('#theme-preset').addEventListener('change', async () => {
+// Switching themes drops unsaved changes, so it asks first when there are some.
+$('#theme-select').addEventListener('change', async (e) => {
+  const [kind, ...rest] = e.target.value.split(':');
+  const id = rest.join(':');
+  const { theme } = graphics;
+  if (theme.changed) {
+    const confirmed = await confirmAction({
+      title: 'Switch themes?',
+      body: `Your changes to ${theme.name} haven't been saved and will be lost. To keep them, cancel and save them first.`,
+      confirm: 'Switch theme',
+    });
+    if (!confirmed) {
+      e.target.value = themeValue(theme);
+      return;
+    }
+  }
   try {
-    await request('graphics:theme', { preset: $('#theme-preset').value, colors: {}, panelOpacity: null });
+    await request('graphics:theme-select', { kind, id });
   } catch (err) {
     toast(err.message, 'error');
+    e.target.value = themeValue(graphics.theme);
   }
 });
 
 $('#theme-reset').addEventListener('click', async () => {
   try {
     await request('graphics:theme-reset');
-    toast('Colors set back to the theme\'s.');
+    toast(`Changes undone: back to ${graphics.theme.name} as it was saved.`);
   } catch (err) {
     toast(err.message, 'error');
+  }
+});
+
+$('#theme-save').addEventListener('click', async () => {
+  try {
+    const { theme } = await request('graphics:theme-save');
+    toast(`Changes saved to ${theme.name}.`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#theme-delete').addEventListener('click', async () => {
+  const { theme } = graphics;
+  const confirmed = await confirmAction({
+    title: `Delete ${theme.name}?`,
+    body: `The graphics go back to ${theme.presetName}, the built-in theme it was based on. This can't be undone.`,
+    confirm: 'Delete theme',
+    danger: true,
+  });
+  if (!confirmed) return;
+  try {
+    await request('graphics:theme-delete', { id: theme.saved });
+    toast(`Deleted ${theme.name}.`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+// Save as new theme: asks for a name, and keeps the dialog open if the name can't be used.
+const themeSaveDialog = $('#theme-save-dialog');
+$('#theme-save-as').addEventListener('click', () => {
+  const form = $('#theme-save-form');
+  form.reset();
+  $('#theme-save-error').hidden = true;
+  $('#theme-save-body').textContent = graphics.theme.saved
+    ? `Saves the colors, see-through, fonts and icons you have now under a new name. ${graphics.theme.name} stays as it was last saved.`
+    : `Saves the colors, see-through, fonts and icons you have now under a new name. The built-in ${graphics.theme.name} theme stays as it is.`;
+  themeSaveDialog.showModal();
+  form.elements.name.focus();
+});
+
+$('#theme-save-form').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'save') return;
+  e.preventDefault();
+  const name = e.target.elements.name.value.trim();
+  try {
+    const { theme } = await request('graphics:theme-save-as', { name });
+    themeSaveDialog.close();
+    toast(`Saved as ${theme.name}. It's now the theme in use.`);
+  } catch (err) {
+    $('#theme-save-error').textContent = err.message;
+    $('#theme-save-error').hidden = false;
+    e.target.elements.name.focus();
   }
 });
 

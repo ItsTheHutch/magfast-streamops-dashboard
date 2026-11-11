@@ -19,6 +19,12 @@ export const FONT_ROLES = [
   { key: 'body', label: 'Text', hint: 'Ticker text and amounts' },
 ];
 
+// Icons a theme can change: its own by default, or an image uploaded in Settings.
+export const ICON_ROLES = [
+  { key: 'total', label: 'Donation total', hint: 'In front of the amount raised' },
+  { key: 'celebrate', label: 'Milestones', hint: 'Pops up when a milestone is passed' },
+];
+
 // Used where a theme doesn't give its own.
 export const DEFAULT_LABELS = {
   message: '',
@@ -33,6 +39,9 @@ export const MAX_MESSAGES = 50;
 export const MAX_MILESTONES = 30;
 export const MAX_LOGOS = 30;
 
+// How fast a ticker line too long for the bar slides along, in pixels a second.
+export const SCROLL_SPEED = { min: 60, max: 400, default: 170 };
+
 const HEX = /^#[0-9a-f]{6}$/i;
 export const isHexColor = (value) => typeof value === 'string' && HEX.test(value);
 
@@ -44,13 +53,17 @@ const clampNumber = (value, min, max, fallback) => {
 };
 const cleanId = (value) => cleanText(value, 64).replace(/[^\w-]/g, '');
 
-// The theme as chosen in Settings: a preset, plus any colors changed from the preset's.
+export const MAX_SAVED_THEMES = 30;
+
+// The theme in use: a built-in preset, or a saved theme (which is based on a preset), plus any
+// colors or see-through changed from that theme's own.
 export function normalizeThemeChoice(raw) {
   const r = asObject(raw);
   const colors = {};
   for (const { key } of COLOR_ROLES) if (isHexColor(r.colors?.[key])) colors[key] = r.colors[key].toLowerCase();
   return {
     preset: cleanId(r.preset),
+    saved: cleanId(r.saved) || null,
     colors,
     panelOpacity: r.panelOpacity === null || r.panelOpacity === undefined ? null : clampNumber(r.panelOpacity, 0, 1, null),
   };
@@ -62,6 +75,7 @@ export function defaultOmnibar() {
     showUpcoming: true,
     showIncentives: true,
     itemSeconds: 12,
+    scrollSpeed: SCROLL_SPEED.default,
     logoSeconds: 15,
     totalLabel: 'raised for Child\'s Play',
     milestones: [],
@@ -91,6 +105,7 @@ export function normalizeOmnibar(raw) {
     showUpcoming: r.showUpcoming === undefined ? d.showUpcoming : r.showUpcoming !== false,
     showIncentives: r.showIncentives === undefined ? d.showIncentives : r.showIncentives !== false,
     itemSeconds: Math.round(clampNumber(r.itemSeconds, 4, 60, d.itemSeconds)),
+    scrollSpeed: Math.round(clampNumber(r.scrollSpeed, SCROLL_SPEED.min, SCROLL_SPEED.max, d.scrollSpeed)),
     logoSeconds: Math.round(clampNumber(r.logoSeconds, 4, 120, d.logoSeconds)),
     totalLabel: r.totalLabel === undefined ? d.totalLabel : cleanText(r.totalLabel, 80),
     milestones,

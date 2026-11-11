@@ -95,10 +95,6 @@
 
 /* ---------- Milestone celebration: holding up a heart container ---------- */
 
-.celebration-box {
-  background: rgba(var(--g-panel-rgb), .9);
-  border: 2px solid rgba(var(--g-frame-rgb), .75);
-  box-shadow: 0 0 0 6px rgba(var(--g-panel-rgb), .45), 0 20px 50px rgba(0, 0, 0, .5);
-}
-.celebration-title { text-shadow: 0 0 20px rgba(var(--g-accent-rgb), .55), 0 2px 0 rgba(0, 0, 0, .5); }
-.celebration-message { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.ob-cel-title { text-shadow: 0 0 16px rgba(var(--g-accent-rgb), .6), 0 2px 0 rgba(0, 0, 0, .5); }
+.ob-cel-line .ob-text { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.ob-cel-amount { text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }

@@ -1,6 +1,7 @@
 /*
   The Omnibar: logos on the left, the ticker in the middle and the donation total on the right, in
-  an 80px bar along the bottom of the 1920×1080 stage. Milestone celebrations play above it.
+  an 80px bar along the bottom of the 1920×1080 stage. The logos and total take only the room they
+  need, so the ticker gets the rest. Milestone celebrations play in the ticker's space.
   This file is the layout and motion; the theme's stylesheet (themes/<id>/theme.css) adds its look.
 */
 
@@ -17,14 +18,12 @@
 
 /* ---------- Logos: one at a time, crossfading ---------- */
 
-.ob-logos { position: relative; flex: none; width: 300px; }
+.ob-logos { position: relative; flex: none; width: 196px; }
 .ob-logos img {
   position: absolute;
   top: 12px;
-  right: 32px;
-  bottom: 12px;
-  left: 32px;
-  width: calc(100% - 64px);
+  left: 18px;
+  width: calc(100% - 36px);
   height: 56px;
   object-fit: contain;
   opacity: 0;
@@ -35,13 +34,14 @@
 
 /* ---------- Ticker: one item at a time, written out like in-game dialogue ---------- */
 
-.ob-ticker {
+.ob-ticker { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ob-ticker-main {
   display: flex;
-  flex: 1;
   align-items: center;
-  gap: 22px;
-  min-width: 0;
-  padding: 0 30px;
+  gap: 20px;
+  height: 100%;
+  padding: 0 24px;
+  transition: opacity .45s ease, transform .45s ease;
 }
 .ob-label {
   flex: none;
@@ -60,16 +60,22 @@
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px);
   mask-image: linear-gradient(90deg, transparent, #000 56px);
 }
+/* The whole line is laid out from the start, one span per letter, and letters are revealed in
+   turn; sliding is a single animation, so it moves smoothly instead of a letter at a time. */
 .ob-text {
+  position: relative;
   display: inline-block;
   font-size: 31px;
   font-weight: 700;
   line-height: 80px;
   transition: opacity .3s ease;
+  will-change: transform;
 }
+.ob-text span { visibility: hidden; }
+.ob-text span.on { visibility: visible; }
 .ob-progress {
   flex: none;
-  width: 190px;
+  width: 180px;
   height: 12px;
   overflow: hidden;
   background: rgba(var(--g-text-rgb), .16);
@@ -111,21 +117,19 @@
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-width: 380px;
-  padding: 0 32px;
+  gap: 12px;
+  padding: 0 24px 0 22px;
 }
-.ob-total-icon { flex: none; height: 54px; }
+.ob-total-icon { flex: none; height: 52px; }
 .ob-total-icon:not([src]) { display: none; }
 .ob-total-text { display: flex; flex-direction: column; line-height: 1; }
 .ob-amount {
-  font-size: 46px;
+  font-size: 44px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--g-money);
 }
-.ob-total-label { margin-top: 5px; font-size: 17px; font-weight: 600; color: rgba(var(--g-text-rgb), .8); }
+.ob-total-label { margin-top: 5px; font-size: 16px; font-weight: 600; white-space: nowrap; color: rgba(var(--g-text-rgb), .8); }
 .ob-total-label:empty { display: none; }
 /* A little hop each time the total goes up. */
 .ob-total[data-bump] .ob-total-icon { animation: ob-hop .6s cubic-bezier(.3, 1.6, .5, 1); }
@@ -133,71 +137,84 @@
   40% { transform: translateY(-10px) scale(1.12); }
 }
 
-/* ---------- Milestone celebration ---------- */
+/* ---------- Milestone celebration, in the ticker's space ---------- */
 
-.celebration {
-  position: absolute;
-  right: 0;
-  bottom: 80px;
-  left: 0;
-  height: 620px;
-  pointer-events: none;
-}
-.celebration-burst {
-  position: absolute;
-  top: -170px;
-  left: 50%;
-  width: 760px;
-  height: 760px;
-  margin-left: -380px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--g-sparkle-rgb), .6) 0%, rgba(var(--g-accent-rgb), .28) 28%, rgba(var(--g-accent-rgb), 0) 62%);
-}
-/* Rays of light turning slowly behind the icon. */
-.celebration-burst::before {
-  content: "";
+/* The ticker steps aside while a celebration plays, and comes back after. */
+.ob-ticker[data-celebrating] .ob-ticker-main { opacity: 0; transform: translateY(14px); }
+
+.ob-celebration {
   position: absolute;
   inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 32px;
+}
+/* A warm glow across the whole space, and a band of light sweeping through it. */
+.ob-cel-sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 60% 140% at 50% 50%, rgba(var(--g-accent-rgb), .3), rgba(var(--g-accent-rgb), 0) 70%);
+}
+.ob-cel-sweep::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(100deg, rgba(var(--g-sparkle-rgb), 0), rgba(var(--g-sparkle-rgb), .5), rgba(var(--g-sparkle-rgb), 0));
+  transform: translateX(-100%);
+}
+.ob-cel-icon { position: relative; flex: none; width: 64px; height: 64px; }
+/* Rays of light turning behind the icon; the bar clips them. */
+.ob-cel-icon::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
   border-radius: 50%;
-  background: repeating-conic-gradient(rgba(var(--g-accent-rgb), .38) 0deg 5deg, rgba(var(--g-accent-rgb), 0) 5deg 20deg);
-  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 66%);
-  mask-image: radial-gradient(circle, #000 12%, transparent 66%);
-  animation: celebrate-spin 30s linear infinite;
+  background: repeating-conic-gradient(rgba(var(--g-accent-rgb), .45) 0deg 6deg, rgba(var(--g-accent-rgb), 0) 6deg 22deg);
+  -webkit-mask-image: radial-gradient(circle, #000 14%, transparent 64%);
+  mask-image: radial-gradient(circle, #000 14%, transparent 64%);
 }
-.celebration-icon {
-  position: absolute;
-  top: 140px;
-  left: 50%;
-  width: 150px;
-  margin-left: -75px;
-  filter: drop-shadow(0 0 22px rgba(var(--g-sparkle-rgb), .85));
+.ob-cel-icon img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(var(--g-sparkle-rgb), .9));
 }
-.celebration-icon:not([src]) { display: none; }
-.celebration-box {
-  position: absolute;
-  bottom: 36px;
-  left: 50%;
-  width: 1040px;
-  margin-left: -520px;
-  padding: 24px 40px 28px;
-  text-align: center;
-  background: rgba(var(--g-panel-rgb), .93);
-  border-radius: 22px;
-}
-.celebration-box p { margin: 0; }
-.celebration-title {
+.ob-cel-icon img:not([src]) { display: none; }
+.ob-cel-text { position: relative; display: flex; flex: 0 1 auto; flex-direction: column; justify-content: center; min-width: 0; }
+.ob-cel-title {
+  margin: 0;
   font-family: var(--g-font-display);
-  font-size: 44px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.15;
+  letter-spacing: .03em;
+  white-space: nowrap;
   color: var(--g-accent);
 }
-.celebration-message { margin-top: 8px !important; font-size: 34px; font-weight: 700; line-height: 1.25; }
-.celebration-message:empty { display: none; }
-.celebration-amount { margin-top: 6px !important; font-size: 42px; font-weight: 900; color: var(--g-money); font-variant-numeric: tabular-nums; }
+.ob-cel-line { display: flex; align-items: baseline; gap: 16px; min-width: 0; }
+.ob-cel-line .ob-text { font-size: 28px; line-height: 40px; }
+.ob-cel-amount {
+  flex: none;
+  font-size: 30px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-money);
+}
 
-.celebration-sparkles { position: absolute; top: -170px; right: 0; bottom: 0; left: 0; }
-.celebration-sparkles span {
+.ob-cel-sparkles { position: absolute; inset: 0; }
+.ob-cel-sparkles span {
   position: absolute;
   top: var(--y);
   left: var(--x);
@@ -206,36 +223,42 @@
   background: var(--g-sparkle);
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   opacity: 0;
-  animation: celebrate-twinkle var(--time) ease-in-out var(--delay) infinite;
+  animation: cel-twinkle var(--time) ease-in-out var(--delay) infinite;
 }
 
-/* In: the light blooms, the icon rises into it, then the message box opens. Out: all fade. */
-.celebration[data-state="in"] .celebration-burst { animation: celebrate-bloom 1.1s ease-out both; }
-.celebration[data-state="in"] .celebration-icon { animation: celebrate-rise 1.3s cubic-bezier(.2, .8, .3, 1) .2s both, celebrate-float 2.4s ease-in-out 1.5s infinite alternate; }
-.celebration[data-state="in"] .celebration-box { animation: celebrate-open .55s cubic-bezier(.2, .9, .3, 1.2) .9s both; }
-.celebration[data-state="out"] { opacity: 0; transition: opacity .7s ease; }
+/* In: the light sweeps through, the icon pops up, then the words appear. Out: all fade. */
+.ob-celebration[data-state="in"] .ob-cel-sweep { animation: cel-glow .6s ease-out both; }
+.ob-celebration[data-state="in"] .ob-cel-sweep::before { animation: cel-sweep 2.6s ease-in-out .1s infinite; }
+.ob-celebration[data-state="in"] .ob-cel-icon { animation: cel-pop .7s cubic-bezier(.2, 1.6, .4, 1) .25s both; }
+.ob-celebration[data-state="in"] .ob-cel-icon::before { animation: cel-spin 14s linear infinite; }
+.ob-celebration[data-state="in"] .ob-cel-icon img { animation: cel-float 1.8s ease-in-out 1s infinite alternate; }
+.ob-celebration[data-state="in"] .ob-cel-title { animation: cel-rise .5s ease-out .55s both; }
+.ob-cel-amount { opacity: 0; transition: opacity .4s ease, transform .4s ease; transform: translateY(6px); }
+.ob-cel-amount[data-shown] { opacity: 1; transform: none; }
+.ob-celebration[data-state="out"] { opacity: 0; transition: opacity .6s ease; }
 
-/* The total glows while a celebration plays. */
-.omnibar[data-celebrating] .ob-amount { text-shadow: 0 0 18px rgba(var(--g-sparkle-rgb), .9); }
-
-@keyframes celebrate-spin { to { transform: rotate(360deg); } }
-@keyframes celebrate-bloom {
-  from { opacity: 0; transform: scale(.4); }
-  to { opacity: 1; transform: scale(1); }
+@keyframes cel-glow {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-@keyframes celebrate-rise {
-  from { opacity: 0; transform: translateY(160px) scale(.6); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes cel-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(440%); }
 }
-@keyframes celebrate-float {
-  from { transform: translateY(-6px); }
-  to { transform: translateY(6px); }
-}
-@keyframes celebrate-open {
-  from { opacity: 0; transform: scale(.85, .6); }
+@keyframes cel-pop {
+  from { opacity: 0; transform: translateY(30px) scale(.3); }
   to { opacity: 1; transform: none; }
 }
-@keyframes celebrate-twinkle {
-  0%, 100% { opacity: 0; transform: translateY(0) scale(.4) rotate(0deg); }
-  50% { opacity: 1; transform: translateY(-24px) scale(1) rotate(45deg); }
+@keyframes cel-spin { to { transform: rotate(360deg); } }
+@keyframes cel-float {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+@keyframes cel-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cel-twinkle {
+  0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
 }

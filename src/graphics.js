@@ -1,6 +1,6 @@
-// Broadcast graphics settings: the theme (a preset from themes/, with colors and fonts changed in
-// Settings) and the Omnibar (ticker messages, logos, milestones). Kept in data/graphics.json, with
-// uploaded logos and fonts in data/graphics/.
+// Broadcast graphics settings: the theme (a preset from themes/, with colors, fonts and icons
+// changed in Settings) and the Omnibar (ticker messages, logos, milestones). Kept in
+// data/graphics.json, with uploaded logos, fonts and icons in data/graphics/.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,9 @@ import {
   COLOR_ROLES,
   DEFAULT_LABELS,
   FONT_ROLES,
+  ICON_ROLES,
   MAX_LOGOS,
+  MAX_SAVED_THEMES,
   crossedMilestones,
   normalizeOmnibar,
   normalizeThemeChoice,
@@ -76,6 +78,20 @@ function normalizeUpload(raw, types) {
   return { ...(id ? { id } : {}), name: cleanText(raw.name, 200) || raw.ext, ext: raw.ext, version: Number(raw.version) || 0 };
 }
 
+// What a theme has its own of, which Settings can replace with uploads.
+const ASSETS = {
+  fonts: { prefix: 'font', roles: FONT_ROLES, types: FONT_TYPES, check: checkFontUpload },
+  icons: { prefix: 'icon', roles: ICON_ROLES, types: IMAGE_TYPES, check: checkImageUpload },
+};
+const ASSET_KINDS = Object.keys(ASSETS);
+const eachRole = (fn) => ASSET_KINDS.flatMap((kind) => ASSETS[kind].roles.map(({ key }) => fn(kind, key)));
+// { fonts: { display, body }, icons: { total, celebrate } }, each an upload or null.
+const readAssets = (raw) => Object.fromEntries(ASSET_KINDS.map((kind) => [kind, Object.fromEntries(ASSETS[kind].roles
+  .map(({ key }) => [key, normalizeUpload(raw?.[kind]?.[key], ASSETS[kind].types)]))]));
+function checkRole(kind, role) {
+  if (!ASSETS[kind]?.roles.some((r) => r.key === role)) throw new Error(`There's no ${kind === 'icons' ? 'icon' : 'font'} of that kind.`);
+}
+
 export function createGraphics({ dataDir, themesDir }) {
   const file = path.join(dataDir, 'graphics.json');
   const uploadsDir = path.join(dataDir, 'graphics');
@@ -84,13 +100,107 @@ export function createGraphics({ dataDir, themesDir }) {
 
   const stored = readJson(file, {}) ?? {};
   let theme = normalizeThemeChoice(stored.theme);
-  let fonts = Object.fromEntries(FONT_ROLES.map(({ key }) => [key, normalizeUpload(stored.fonts?.[key], FONT_TYPES)]));
+  // The fonts and icons uploaded or copied from a saved theme, in use now.
+  let uploads = readAssets(stored);
   let logos = (Array.isArray(stored.logos) ? stored.logos : []).map((l) => normalizeUpload(l, IMAGE_TYPES)).filter((l) => l?.id);
   let omnibar = normalizeOmnibar(stored.omnibar);
+  // Themes saved from Settings: { id, name, preset, colors, panelOpacity, fonts, icons }. Their
+  // fonts and icons are copies, kept in data/graphics/themes/<id>/.
+  let savedThemes = (Array.isArray(stored.savedThemes) ? stored.savedThemes : [])
+    .map((t) => ({
+      id: cleanText(t?.id, 64),
+      name: cleanText(t?.name, 60),
+      preset: cleanText(t?.preset, 64),
+      colors: normalizeThemeChoice({ colors: t?.colors }).colors,
+      panelOpacity: normalizeThemeChoice({ panelOpacity: t?.panelOpacity }).panelOpacity,
+      ...readAssets(t),
+    }))
+    .filter((t) => t.id && t.name && presets.has(t.preset));
 
-  const persist = () => writeJsonAtomic(file, { theme, fonts, logos, omnibar });
-  const preset = () => presets.get(theme.preset) ?? presets.get(firstPreset()) ?? null;
-  const fontFile = (role, ext) => path.join(uploadsDir, `font-${role}.${ext}`);
+  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, savedThemes });
+  const savedTheme = () => savedThemes.find((t) => t.id === theme.saved) ?? null;
+  const preset = () => presets.get(savedTheme()?.preset ?? theme.preset) ?? presets.get(firstPreset()) ?? null;
+  const activeFile = (kind, role, ext) => path.join(uploadsDir, `${ASSETS[kind].prefix}-${role}.${ext}`);
+  const savedFile = (id, kind, role, ext) => path.join(uploadsDir, 'themes', id, `${ASSETS[kind].prefix}-${role}.${ext}`);
+
+  // The theme the working copy is based on: a saved theme, or a built-in one (whose fonts and
+  // icons are its own).
+  function base() {
+    const saved = savedTheme();
+    if (saved) return saved;
+    const p = preset();
+    return { preset: p?.id ?? '', colors: p?.colors ?? {}, panelOpacity: p?.panelOpacity ?? 0.85, ...readAssets({}) };
+  }
+  const resolvedColors = () => ({ ...(preset()?.colors ?? {}), ...base().colors, ...theme.colors });
+  const resolvedOpacity = () => theme.panelOpacity ?? base().panelOpacity ?? 0.85;
+  const sameUpload = (a, b) => (a?.version ?? null) === (b?.version ?? null);
+  const fromTheme = (kind, role) => sameUpload(uploads[kind][role], base()[kind][role]);
+  const changed = () => Object.keys(theme.colors).length > 0 || theme.panelOpacity !== null
+    || eachRole(fromTheme).includes(false);
+
+  function removeActive(kind, role) {
+    for (const ext of Object.keys(ASSETS[kind].types)) fs.rmSync(activeFile(kind, role, ext), { force: true });
+    uploads = { ...uploads, [kind]: { ...uploads[kind], [role]: null } };
+  }
+
+  // Puts a theme's own font or icon back in use: a saved theme's copy, or none (the preset's).
+  function useBase(kind, role) {
+    removeActive(kind, role);
+    const upload = base()[kind][role];
+    if (!upload) return;
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    fs.copyFileSync(savedFile(base().id, kind, role, upload.ext), activeFile(kind, role, upload.ext));
+    uploads = { ...uploads, [kind]: { ...uploads[kind], [role]: { ...upload } } };
+  }
+  const useBaseForAll = () => eachRole(useBase);
+
+  // Copies the fonts and icons in use into a saved theme's folder, replacing what was there.
+  // Returns them as { fonts, icons }.
+  function snapshotUploads(id) {
+    const dir = path.join(uploadsDir, 'themes', id);
+    fs.rmSync(dir, { recursive: true, force: true });
+    const kept = readAssets({});
+    eachRole((kind, role) => {
+      const upload = uploads[kind][role];
+      if (!upload) return;
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(activeFile(kind, role, upload.ext), savedFile(id, kind, role, upload.ext));
+      kept[kind][role] = { ...upload };
+    });
+    return kept;
+  }
+
+  function setUpload(kind, role, fileName, bytes) {
+    checkRole(kind, role);
+    const ext = ASSETS[kind].check(fileName, bytes);
+    removeActive(kind, role);
+    writeUpload(activeFile(kind, role, ext), bytes);
+    const upload = { name: path.basename(fileName), ext, version: Date.now() };
+    uploads = { ...uploads, [kind]: { ...uploads[kind], [role]: upload } };
+    persist();
+    return upload;
+  }
+
+  function revertUpload(kind, role) {
+    checkRole(kind, role);
+    useBase(kind, role);
+    persist();
+  }
+
+  // { path, contentType } for serving an uploaded font or icon, or null.
+  function asset(kind, role) {
+    const upload = ASSETS[kind] && Object.hasOwn(uploads[kind], role) ? uploads[kind][role] : null;
+    return upload ? { path: activeFile(kind, role, upload.ext), contentType: ASSETS[kind].types[upload.ext].contentType } : null;
+  }
+
+  function checkThemeName(raw, exceptId = null) {
+    const name = cleanText(raw, 60);
+    if (!name) throw new Error('Give the theme a name.');
+    const taken = [...presets.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())
+      || savedThemes.some((t) => t.id !== exceptId && t.name.toLowerCase() === name.toLowerCase());
+    if (taken) throw new Error(`There's already a theme called "${name}".`);
+    return name;
+  }
   const logoFile = (logo) => path.join(uploadsDir, `logo-${logo.id}.${logo.ext}`);
 
   function writeUpload(target, bytes) {
@@ -102,66 +212,128 @@ export function createGraphics({ dataDir, themesDir }) {
   return {
     uploadsDir,
 
-    // What graphics pages and the dashboard see: the theme with the preset filled in.
+    // What graphics pages and the dashboard see: the theme in use, with everything filled in.
     status() {
       const p = preset();
+      const saved = savedTheme();
       return {
-        presets: [...presets.values()].map(({ id, name, event }) => ({ id, name, event })),
+        themes: [
+          ...[...presets.values()].map(({ id, name, event }) => ({ kind: 'built-in', id, name, event })),
+          ...savedThemes.map(({ id, name, preset: from }) => ({ kind: 'saved', id, name, basedOn: presets.get(from)?.name ?? '' })),
+        ],
         theme: {
           preset: p?.id ?? '',
-          name: p?.name ?? '',
+          saved: saved?.id ?? null,
+          // The name of the theme in use: a saved theme's, or the built-in one's.
+          name: saved?.name ?? p?.name ?? '',
+          presetName: p?.name ?? '',
           event: p?.event ?? '',
           css: p?.hasCss ? `/themes/${p.id}/theme.css` : null,
-          colors: { ...(p?.colors ?? {}), ...theme.colors },
-          presetColors: p?.colors ?? {},
-          panelOpacity: theme.panelOpacity ?? p?.panelOpacity ?? 0.85,
+          colors: resolvedColors(),
+          baseColors: { ...(p?.colors ?? {}), ...base().colors },
+          panelOpacity: resolvedOpacity(),
+          basePanelOpacity: base().panelOpacity ?? 0.85,
+          changed: changed(),
           labels: p?.labels ?? DEFAULT_LABELS,
-          icons: p?.icons ?? {},
-          fonts: Object.fromEntries(FONT_ROLES.map(({ key }) => [key, fonts[key]
-            ? { uploaded: true, name: fonts[key].name, url: `/graphics-assets/font/${key}?v=${fonts[key].version}`, version: fonts[key].version }
+          fonts: Object.fromEntries(FONT_ROLES.map(({ key }) => [key, uploads.fonts[key]
+            ? {
+              uploaded: true,
+              fromTheme: fromTheme('fonts', key),
+              name: uploads.fonts[key].name,
+              url: `/graphics-assets/font/${key}?v=${uploads.fonts[key].version}`,
+              version: uploads.fonts[key].version,
+            }
             : { uploaded: false, family: p?.fonts[key] ?? '' }])),
+          // Each icon's address (or null for none), and where it came from.
+          icons: Object.fromEntries(ICON_ROLES.map(({ key }) => [key, uploads.icons[key]
+            ? {
+              uploaded: true,
+              fromTheme: fromTheme('icons', key),
+              name: uploads.icons[key].name,
+              url: `/graphics-assets/icon/${key}?v=${uploads.icons[key].version}`,
+            }
+            : { uploaded: false, url: p?.icons[key] ?? null }])),
         },
         logos: logos.map((l) => ({ id: l.id, name: l.name, url: `/graphics-assets/logo/${l.id}?v=${l.version}` })),
         omnibar,
       };
     },
 
+    // Colors and see-through changed in Settings. Values the same as the theme's own aren't changes.
     saveTheme(raw) {
       const next = normalizeThemeChoice(raw);
-      if (next.preset && !presets.has(next.preset)) throw new Error('That theme isn\'t installed.');
-      // Colors the same as the preset's aren't changes, so a new preset version can update them.
-      const base = presets.get(next.preset || theme.preset)?.colors ?? {};
-      for (const { key } of COLOR_ROLES) if (next.colors[key] === base[key]) delete next.colors[key];
-      theme = { ...next, preset: next.preset || theme.preset };
+      const own = { ...(preset()?.colors ?? {}), ...base().colors };
+      for (const { key } of COLOR_ROLES) if (next.colors[key] === own[key]) delete next.colors[key];
+      const opacity = next.panelOpacity === null || next.panelOpacity === base().panelOpacity ? null : next.panelOpacity;
+      theme = { ...theme, colors: next.colors, panelOpacity: opacity };
       persist();
     },
 
-    resetThemeColors() {
+    // Switches to a built-in or saved theme. Unsaved changes are dropped.
+    selectTheme({ kind, id } = {}) {
+      if (kind === 'saved') {
+        const saved = savedThemes.find((t) => t.id === id);
+        if (!saved) throw new Error('That theme was deleted.');
+        theme = { preset: saved.preset, saved: saved.id, colors: {}, panelOpacity: null };
+      } else {
+        if (!presets.has(id)) throw new Error('That theme isn\'t installed.');
+        theme = { preset: id, saved: null, colors: {}, panelOpacity: null };
+      }
+      useBaseForAll();
+      persist();
+    },
+
+    // Puts the theme in use back as it was: its own colors, see-through, fonts and icons.
+    revertTheme() {
+      theme = { ...theme, colors: {}, panelOpacity: null };
+      useBaseForAll();
+      persist();
+    },
+
+    // Saves the look in use as a new theme, which then becomes the one in use. Built-in themes
+    // are never changed.
+    saveThemeAs(rawName) {
+      const name = checkThemeName(rawName);
+      if (savedThemes.length >= MAX_SAVED_THEMES) throw new Error(`There can be up to ${MAX_SAVED_THEMES} saved themes. Delete one first.`);
+      const id = randomUUID();
+      const saved = { id, name, preset: preset().id, colors: resolvedColors(), panelOpacity: resolvedOpacity(), ...snapshotUploads(id) };
+      savedThemes = [...savedThemes, saved];
+      theme = { preset: saved.preset, saved: id, colors: {}, panelOpacity: null };
+      persist();
+      return saved;
+    },
+
+    // Saves the changes into the saved theme in use.
+    updateSavedTheme() {
+      const saved = savedTheme();
+      if (!saved) throw new Error('Built-in themes can\'t be changed. Save as a new theme instead.');
+      Object.assign(saved, { colors: resolvedColors(), panelOpacity: resolvedOpacity(), ...snapshotUploads(saved.id) });
       theme = { ...theme, colors: {}, panelOpacity: null };
       persist();
+      return saved;
     },
 
-    setFont(role, fileName, bytes) {
-      if (!FONT_ROLES.some((r) => r.key === role)) throw new Error('There\'s no font of that kind.');
-      const ext = checkFontUpload(fileName, bytes);
-      this.clearFont(role, { save: false });
-      writeUpload(fontFile(role, ext), bytes);
-      fonts = { ...fonts, [role]: { name: path.basename(fileName), ext, version: Date.now() } };
+    // Deletes a saved theme. If it's in use, the theme it was based on takes over.
+    deleteSavedTheme(id) {
+      const saved = savedThemes.find((t) => t.id === id);
+      if (!saved) throw new Error('That theme was already deleted.');
+      const inUse = theme.saved === id;
+      savedThemes = savedThemes.filter((t) => t.id !== id);
+      fs.rmSync(path.join(uploadsDir, 'themes', id), { recursive: true, force: true });
+      if (inUse) {
+        theme = { preset: saved.preset, saved: null, colors: {}, panelOpacity: null };
+        useBaseForAll();
+      }
       persist();
-      return fonts[role];
     },
 
-    clearFont(role, { save = true } = {}) {
-      for (const ext of Object.keys(FONT_TYPES)) fs.rmSync(fontFile(role, ext), { force: true });
-      fonts = { ...fonts, [role]: null };
-      if (save) persist();
-    },
-
-    // { path, contentType } for serving an uploaded font, or null.
-    fontAsset(role) {
-      const font = fonts[role];
-      return font ? { path: fontFile(role, font.ext), contentType: FONT_TYPES[font.ext].contentType } : null;
-    },
+    setFont: (role, fileName, bytes) => setUpload('fonts', role, fileName, bytes),
+    setIcon: (role, fileName, bytes) => setUpload('icons', role, fileName, bytes),
+    // Go back to the theme's own font or icon.
+    revertFont: (role) => revertUpload('fonts', role),
+    revertIcon: (role) => revertUpload('icons', role),
+    fontAsset: (role) => asset('fonts', role),
+    iconAsset: (role) => asset('icons', role),
 
     addLogo(fileName, bytes) {
       if (logos.length >= MAX_LOGOS) throw new Error(`The Omnibar can rotate up to ${MAX_LOGOS} logos.`);
@@ -225,9 +397,10 @@ export function createGraphics({ dataDir, themesDir }) {
     // For the nuclear reset.
     reset() {
       theme = normalizeThemeChoice({});
-      fonts = Object.fromEntries(FONT_ROLES.map(({ key }) => [key, null]));
+      uploads = readAssets({});
       logos = [];
       omnibar = normalizeOmnibar({});
+      savedThemes = [];
       fs.rmSync(uploadsDir, { recursive: true, force: true });
       fs.rmSync(file, { force: true });
     },

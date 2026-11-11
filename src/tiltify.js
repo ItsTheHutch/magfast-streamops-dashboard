@@ -44,6 +44,9 @@ export function createTiltify({ dataDir, config = {} }) {
   let incentives = [];    // active targets and polls, as tickerItems() takes them
   let error = null;
   let updatedAt = null;
+  // An amount typed in to see how it looks, shown in place of the real total until cleared. It
+  // isn't saved, so a restart always goes back to the real total, and it never passes milestones.
+  let testTotal = null;
 
   const clientId = () => saved.clientId || config.clientId || '';
   const clientSecret = () => saved.clientSecret || config.clientSecret || '';
@@ -157,17 +160,32 @@ export function createTiltify({ dataDir, config = {} }) {
         hasSecret: Boolean(clientSecret()),
         campaign: campaignInput(),
         campaignName: saved.resolved?.input === campaignInput() ? saved.resolved.name : '',
-        total: saved.total ?? null,
+        // What the graphics show: the test amount, while there is one.
+        total: testTotal === null ? saved.total ?? null : { value: testTotal, currency: saved.total?.currency || 'USD' },
+        realTotal: saved.total ?? null,
+        testTotal,
         incentives,
         error,
         updatedAt,
       };
     },
 
-    // The last total read, as { value, currency }, or null. Kept across restarts, so milestones
-    // passed while the app was closed are still celebrated.
+    // The last total read from Tiltify (never the test amount), as { value, currency }, or null.
+    // Kept across restarts, so milestones passed while the app was closed are still celebrated.
     total() {
       return saved.total ?? null;
+    },
+
+    // Shows a test amount in place of the total, or with null, the real total again.
+    setTestTotal(value) {
+      if (value === null || value === undefined || value === '') {
+        testTotal = null;
+        return;
+      }
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0) throw new TiltifyError('Type an amount of 0 or more.');
+      if (n > 1e9) throw new TiltifyError('That amount is too big to show.');
+      testTotal = Math.round(n * 100) / 100;
     },
 
     saveSettings({ clientId: id, clientSecret: secret, campaign }) {
@@ -214,6 +232,7 @@ export function createTiltify({ dataDir, config = {} }) {
       incentives = [];
       error = null;
       updatedAt = null;
+      testTotal = null;
       fs.rmSync(file, { force: true });
     },
     file,

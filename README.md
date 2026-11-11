@@ -11,7 +11,7 @@ What it does (✅ done, 🚧 planned):
 - ✅ The timer as an OBS Browser source
 - ✅ Import the run order from Horaro, show it on Schedule, and fill Edit Segment from it
 - ✅ Omnibar browser source: rotating logos, an info ticker, the Tiltify donation total and milestone celebrations
-- ✅ Broadcast themes: each year's look as a theme, with colors and fonts changeable in Settings
+- ✅ Broadcast themes: each year's look as a theme, with colors, fonts and icons changeable in Settings
 - 🚧 Scene graphics: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Coming up next, Child's Play Info
 - ✅ Update the Twitch stream title and category from the Dashboard
 
@@ -132,10 +132,12 @@ How it works:
 
 **Graphics tab.** Everything on the stream's broadcast graphics, with a live preview.
 
-- **Omnibar:** the bar along the bottom of every scene. In OBS, add a **Browser** source of 1920×1080 covering the whole canvas, above everything else, with the address shown (`http://localhost:3000/graphics/omnibar`). Put it in each scene with **Paste (Reference)** so the ticker and logos keep running through scene changes. Milestone celebrations play above the bar in the same source.
-- **Donation total:** from Tiltify, checked every 15 seconds, and counted up on stream when it rises. The line under it ("raised for Child's Play") can be changed here.
+- **Omnibar:** the bar along the bottom of every scene. In OBS, add a **Browser** source of 1920×1080 covering the whole canvas, above everything else, with the address shown (`http://localhost:3000/graphics/omnibar`). Put it in each scene with **Paste (Reference)** so the ticker and logos keep running through scene changes. If scrolling looks choppy in OBS, check the source's frame rate matches the canvas (60 fps).
+- **Long ticker lines:** a line too long for the bar is typed until it reaches the edge, then crawls left smoothly. **Scroll speed** on the Ticker card sets how fast (170 pixels a second by default; changes apply straight away, even to a line already moving). The item stays up until the whole line has been shown, even past its usual time.
+- **Donation total:** from Tiltify, checked every 15 seconds, and counted up on stream when it rises. The line under it ("raised for Child's Play") can be changed here. The total takes the room it needs, so the ticker narrows a little as digits are added; while counting up it takes the final amount's width at once, so the bar shifts once rather than at each new digit.
+- **Test amount:** shows an amount you type on every Omnibar, OBS included, in place of the real total, to see how it looks. The card says so while it's on, with **Back to the real total**. It isn't saved (a restart goes back to the real total), and milestones aren't passed or celebrated for it.
 - **Ticker:** your messages, upcoming runs (Next Segment and Future runs) and Tiltify incentives and bid wars take turns, each written out like in-game dialogue. Messages can be turned off, edited and reordered; changes show on stream as soon as you leave a field.
-- **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
+- **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration in the middle of the bar, where the ticker is; the ticker carries on afterwards. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
 - **Logos:** shown one at a time, in the order set here. PNG, JPG, WebP, GIF or SVG, up to 5 MB, kept in `data/graphics/`.
 
 **Settings tab: Tiltify.**
@@ -148,7 +150,12 @@ How it works:
 - **What's stored:** the settings and last total are in `data/tiltify.json`. The secret and access token are never sent to the browser.
 - **Restarts:** the last total is kept, so a milestone passed while the app was closed still celebrates when it's back.
 
-**Settings tab: broadcast theme.** The look of the stream's graphics. Colors (panel, frame, text, accent, donation total and sparkle) and how see-through the panels are apply on stream as you change them; colors changed from the theme's own are marked in amber, and **Use the theme's colors** puts them back. Fonts for headings and text can be uploaded (`.woff2`, `.woff`, `.ttf` or `.otf`, up to 10 MB). The dashboard keeps its own look.
+**Settings tab: broadcast theme.** The look of the stream's graphics. The dashboard keeps its own look.
+
+- **Changing it:** colors (panel, frame, text, accent, donation total and sparkle) and how see-through the panels are apply on stream as you change them. Fonts for headings and text can be uploaded (`.woff2`, `.woff`, `.ttf` or `.otf`, up to 10 MB), and so can icons: the one next to the donation total, and the one in milestone celebrations (PNG, SVG, WebP, GIF or JPG, up to 5 MB). Anything changed from the theme's own is marked in amber, and **Undo changes** puts it all back.
+- **Built-in themes** (from `themes/`) never change. **Save as new theme** keeps the colors, see-through, fonts and icons you have under a new name, with copies of any uploaded files, and switches to it.
+- **Saved themes** can be changed and then saved again with **Save changes to…**, or deleted (the graphics go back to the built-in theme they were based on). They're kept in `data/graphics.json`, with their fonts and icons in `data/graphics/themes/`.
+- **Switching themes** asks first when there are unsaved changes, since they'd be lost.
 
 **Settings tab: timer font.** Upload a `.woff2`, `.woff`, `.ttf` or `.otf` file of up to 10 MB to use for the timer. The file is kept in `data/fonts/`. **Use default font** switches back.
 
@@ -185,7 +192,7 @@ How it works:
 
 **Settings tab: NUCLEAR RESET.** **Reset All Data** (at the very bottom) erases all data and settings, back to a fresh install.
 
-- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the Tiltify settings, the broadcast theme's colors and fonts, the Omnibar's messages, milestones and logos, the output folder, the file locations and the uploaded timer font.
+- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the Tiltify settings, the broadcast theme's colors, fonts, icons and saved themes, the Omnibar's messages, milestones and logos, the output folder, the file locations and the uploaded timer font.
 - **Blanked:** every OBS text file, Core and Host alike, at both the old and the default locations.
 
 **Backups for both resets:** they ask for confirmation first, with Cancel selected by default. They copy the data files, and the uploaded fonts and logos, into `data/backups/<date-time>-<reason>/` before changing anything. To undo a reset, stop the server, copy the files from that folder back into `data/`, and start it again.
