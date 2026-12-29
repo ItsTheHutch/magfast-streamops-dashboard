@@ -1,5 +1,6 @@
 // Broadcast graphics settings: the theme (a preset from themes/, with colors, fonts and icons
-// changed in Settings) and the Omnibar (ticker messages, logos, milestones). Kept in
+// changed in Settings), the Omnibar (ticker messages, logos, milestones), and the widgets and
+// scene layouts (see public/shared/widgets.js). Kept in
 // data/graphics.json, with uploaded logos, fonts and icons in data/graphics/.
 
 import fs from 'node:fs';
@@ -19,6 +20,14 @@ import {
   normalizeOmnibar,
   normalizeThemeChoice,
 } from '../public/shared/graphics.js';
+import {
+  MAX_SCENES,
+  MAX_WIDGETS,
+  WIDGET_TYPES,
+  normalizeScene,
+  normalizeWidget,
+  starterLayout,
+} from '../public/shared/widgets.js';
 
 export const IMAGE_TYPES = {
   png: { contentType: 'image/png', test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -104,6 +113,11 @@ export function createGraphics({ dataDir, themesDir }) {
   let uploads = readAssets(stored);
   let logos = (Array.isArray(stored.logos) ? stored.logos : []).map((l) => normalizeUpload(l, IMAGE_TYPES)).filter((l) => l?.id);
   let omnibar = normalizeOmnibar(stored.omnibar);
+  // Widgets and scenes. A new install starts with the Up next scene.
+  const starter = starterLayout();
+  let widgets = (Array.isArray(stored.widgets) ? stored.widgets : starter.widgets).map(normalizeWidget).filter(Boolean);
+  let scenes = (Array.isArray(stored.scenes) ? stored.scenes : starter.scenes).map(normalizeScene).filter(Boolean)
+    .map((scene) => ({ ...scene, items: scene.items.filter((item) => widgets.some((w) => w.id === item.widget)) }));
   // Themes saved from Settings: { id, name, preset, colors, panelOpacity, fonts, icons }. Their
   // fonts and icons are copies, kept in data/graphics/themes/<id>/.
   let savedThemes = (Array.isArray(stored.savedThemes) ? stored.savedThemes : [])
@@ -117,7 +131,7 @@ export function createGraphics({ dataDir, themesDir }) {
     }))
     .filter((t) => t.id && t.name && presets.has(t.preset));
 
-  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, savedThemes });
+  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, widgets, scenes, savedThemes });
   const savedTheme = () => savedThemes.find((t) => t.id === theme.saved) ?? null;
   const preset = () => presets.get(savedTheme()?.preset ?? theme.preset) ?? presets.get(firstPreset()) ?? null;
   const activeFile = (kind, role, ext) => path.join(uploadsDir, `${ASSETS[kind].prefix}-${role}.${ext}`);
@@ -256,6 +270,8 @@ export function createGraphics({ dataDir, themesDir }) {
         },
         logos: logos.map((l) => ({ id: l.id, name: l.name, url: `/graphics-assets/logo/${l.id}?v=${l.version}` })),
         omnibar,
+        widgets,
+        scenes,
       };
     },
 
@@ -372,6 +388,56 @@ export function createGraphics({ dataDir, themesDir }) {
       return omnibar;
     },
 
+    // Adds a widget ({ type, name, settings }) or, with the id of one, changes it. Its type can't
+    // change. Returns the widget.
+    saveWidget(raw) {
+      const r = raw ?? {};
+      const existing = widgets.find((w) => w.id === r.id);
+      if (existing) {
+        const next = normalizeWidget({ ...existing, ...r, type: existing.type, settings: { ...existing.settings, ...(r.settings ?? {}) } });
+        widgets = widgets.map((w) => (w.id === existing.id ? next : w));
+        persist();
+        return next;
+      }
+      if (r.id) throw new Error('That widget was deleted.');
+      if (!WIDGET_TYPES[r.type]) throw new Error('There\'s no widget of that kind.');
+      if (widgets.length >= MAX_WIDGETS) throw new Error(`There can be up to ${MAX_WIDGETS} widgets. Delete one first.`);
+      const widget = normalizeWidget({ ...r, id: randomUUID() });
+      widgets = [...widgets, widget];
+      persist();
+      return widget;
+    },
+
+    // Deletes a widget, and takes it out of every scene.
+    deleteWidget(id) {
+      if (!widgets.some((w) => w.id === id)) throw new Error('That widget was already deleted.');
+      widgets = widgets.filter((w) => w.id !== id);
+      scenes = scenes.map((scene) => ({ ...scene, items: scene.items.filter((item) => item.widget !== id) }));
+      persist();
+    },
+
+    // Adds a scene ({ name, items }) or, with the id of one, changes it. Items must be widgets
+    // that exist. Returns the scene.
+    saveScene(raw) {
+      const r = raw ?? {};
+      const existing = scenes.find((s) => s.id === r.id);
+      if (!existing && r.id) throw new Error('That scene was deleted.');
+      if (!existing && scenes.length >= MAX_SCENES) throw new Error(`There can be up to ${MAX_SCENES} scenes. Delete one first.`);
+      const scene = normalizeScene({ ...(existing ?? {}), ...r, id: existing?.id ?? randomUUID() });
+      if (scene.items.some((item) => !widgets.some((w) => w.id === item.widget))) throw new Error('That widget was deleted.');
+      const ids = new Set(scene.items.map((item) => item.id));
+      if (ids.size !== scene.items.length) throw new Error('Each item in a scene needs its own id.');
+      scenes = existing ? scenes.map((s) => (s.id === existing.id ? scene : s)) : [...scenes, scene];
+      persist();
+      return scene;
+    },
+
+    deleteScene(id) {
+      if (!scenes.some((s) => s.id === id)) throw new Error('That scene was already deleted.');
+      scenes = scenes.filter((s) => s.id !== id);
+      persist();
+    },
+
     // Called with each donation total read. Marks milestones passed, and returns the highest one
     // newly passed (celebrate, or null) and whether any changed. With no earlier total (the first
     // ever read), nothing is celebrated.
@@ -400,6 +466,7 @@ export function createGraphics({ dataDir, themesDir }) {
       uploads = readAssets({});
       logos = [];
       omnibar = normalizeOmnibar({});
+      ({ widgets, scenes } = starterLayout());
       savedThemes = [];
       fs.rmSync(uploadsDir, { recursive: true, force: true });
       fs.rmSync(file, { force: true });

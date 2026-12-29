@@ -1,0 +1,300 @@
+/*
+  Widgets: each fills the box it's given (an OBS source of its own, or its place in a scene) and
+  sizes its text by --scale. Backgrounds: "fade" is solid at one edge and fades out across the box,
+  for laying over a full-screen camera; "box" is a panel; "none" is just the content. The theme's
+  stylesheet adds its look on top. As with all graphics, no :has(), container queries,
+  color-mix() or nesting, for OBS's older Chromium.
+*/
+
+.wg {
+  --scale: 1;
+  --w: 1000px; /* the box's size, kept up to date by widgets.js */
+  --h: 500px;
+  --fit: 1; /* below 1 when a widget shrinks itself to fit its box */
+  --s: calc(1px * var(--scale) * var(--fit));
+  --pad-x: calc(32 * var(--s));
+  --pad-y: calc(28 * var(--s));
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  font-family: var(--g-font-body);
+  color: var(--g-text);
+  -webkit-font-smoothing: antialiased;
+}
+.wg[data-empty="true"] { display: none; }
+.wg *, .wg *::before, .wg *::after { box-sizing: border-box; }
+
+.wg-kicker {
+  margin: 0;
+  font-family: var(--g-font-display);
+  font-size: calc(24 * var(--s));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  color: var(--g-accent);
+}
+
+/* ---------- Backgrounds ---------- */
+
+.wg[data-panel="box"] {
+  background: rgba(var(--g-panel-rgb), var(--g-panel-opacity));
+  border: 2px solid rgba(var(--g-frame-rgb), .75);
+  border-radius: calc(18 * var(--s));
+}
+.wg[data-panel="none"] { --pad-x: calc(8 * var(--s)); --pad-y: calc(8 * var(--s)); }
+
+/* Solid along one edge, fading to nothing across the last third; the content keeps to the solid part. */
+.wg[data-panel="fade"] { --solid: rgba(var(--g-panel-rgb), var(--g-panel-opacity)); --clear: rgba(var(--g-panel-rgb), 0); }
+.wg[data-panel="fade"][data-fade="right"] { background: linear-gradient(to left, var(--solid) 62%, var(--clear)); --fade-pad: 0 var(--pad-x) 0 calc(var(--w) * .28); }
+.wg[data-panel="fade"][data-fade="left"] { background: linear-gradient(to right, var(--solid) 62%, var(--clear)); --fade-pad: 0 calc(var(--w) * .28) 0 var(--pad-x); }
+.wg[data-panel="fade"][data-fade="bottom"] { background: linear-gradient(to top, var(--solid) 62%, var(--clear)); --fade-pad: calc(var(--h) * .3) var(--pad-x) 0; }
+.wg[data-panel="fade"][data-fade="top"] { background: linear-gradient(to bottom, var(--solid) 62%, var(--clear)); --fade-pad: 0 var(--pad-x) calc(var(--h) * .3); }
+
+/* ---------- Schedule ---------- */
+
+.sch {
+  --node: calc(24 * var(--s));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad-y) var(--pad-x);
+}
+.wg[data-panel="fade"] .sch { padding: var(--fade-pad); padding-top: max(var(--pad-y), calc(56 * var(--s))); padding-bottom: calc(40 * var(--s)); }
+.wg[data-panel="fade"][data-fade="bottom"] .sch { padding-top: calc(var(--h) * .3); }
+.sch-heading { margin-bottom: calc(22 * var(--s)); }
+
+.sch-path {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(28 * var(--s));
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+/* The path: a line through every run's marker, fading out after the last. */
+.sch-path::before {
+  content: "";
+  position: absolute;
+  top: calc(30 * var(--s));
+  bottom: 0;
+  left: calc(var(--node) / 2 - 1px);
+  width: 2px;
+  background: linear-gradient(180deg, rgba(var(--g-frame-rgb), .8), rgba(var(--g-frame-rgb), .5) 70%, rgba(var(--g-frame-rgb), 0));
+}
+.sch-run {
+  position: relative;
+  display: grid;
+  grid-template-areas: "node body estimate";
+  grid-template-columns: var(--node) minmax(0, 1fr) auto;
+  column-gap: calc(18 * var(--s));
+  align-items: start;
+}
+.sch-node {
+  grid-area: node;
+  justify-self: center;
+  width: calc(12 * var(--s));
+  height: calc(12 * var(--s));
+  margin-top: calc(10 * var(--s));
+  background: rgb(var(--g-panel-rgb));
+  border: 2px solid var(--g-frame);
+  transform: rotate(45deg);
+}
+.is-next .sch-node {
+  width: calc(20 * var(--s));
+  height: calc(20 * var(--s));
+  margin-top: calc(16 * var(--s));
+  background: var(--g-money);
+  border-color: var(--g-money);
+  box-shadow: 0 0 calc(14 * var(--s)) rgba(var(--g-money-rgb), .8);
+}
+.sch-body { grid-area: body; min-width: 0; }
+.sch-estimate {
+  grid-area: estimate;
+  padding-top: calc(4 * var(--s));
+  font-size: calc(22 * var(--s));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgba(var(--g-text-rgb), .78);
+}
+.sch-about .sch-estimate { padding: 0; font-size: inherit; color: var(--g-text); }
+
+.sch-name {
+  margin: 0;
+  overflow: hidden;
+  font-size: calc(28 * var(--s));
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.is-next .sch-name {
+  display: -webkit-box;
+  font-family: var(--g-font-display);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.sch[data-layout="horizontal"] .is-next .sch-name { -webkit-line-clamp: 2; }
+.sch-about {
+  margin: calc(4 * var(--s)) 0 0;
+  overflow: hidden;
+  font-size: calc(20 * var(--s));
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(var(--g-text-rgb), .7);
+}
+.is-next .sch-about { margin-top: calc(10 * var(--s)); font-size: calc(25 * var(--s)); color: rgba(var(--g-text-rgb), .82); }
+.sch-about span + span::before,
+.sch-people li::before {
+  content: "";
+  display: inline-block;
+  align-self: center;
+  width: calc(7 * var(--s));
+  height: calc(7 * var(--s));
+  margin: 0 calc(12 * var(--s));
+  vertical-align: middle;
+  background: rgba(var(--g-frame-rgb), .9);
+  transform: rotate(45deg);
+}
+/* Every performer has a separator before them. The list starts a separator's width (and its
+   margins) to the left, and that strip is clipped, so no line of performers begins with one. */
+.sch-people {
+  --sep: calc(31 * var(--s));
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--s)) 0;
+  margin: calc(14 * var(--s)) 0 0 calc(var(--sep) * -1);
+  padding: 0;
+  list-style: none;
+  clip-path: inset(0 0 0 var(--sep));
+}
+.sch-people li { display: flex; align-items: baseline; font-size: calc(26 * var(--s)); font-weight: 800; }
+.sch-people small { margin-left: calc(8 * var(--s)); font-size: calc(18 * var(--s)); font-weight: 600; color: rgba(var(--g-text-rgb), .65); }
+
+/* Right-aligned: the path runs down the right. Centered: no path, just the runs. */
+.wg[data-align="end"] .sch-run { grid-template-areas: "estimate body node"; grid-template-columns: auto minmax(0, 1fr) var(--node); text-align: right; }
+.wg[data-align="end"] .sch-path::before { right: calc(var(--node) / 2 - 1px); left: auto; }
+.wg[data-align="end"] .sch-people { flex-direction: row-reverse; margin: calc(14 * var(--s)) calc(var(--sep) * -1) 0 0; clip-path: inset(0 var(--sep) 0 0); }
+.wg[data-align="end"] .sch-people li { flex-direction: row-reverse; }
+.wg[data-align="end"] .sch-people li::before { order: 0; }
+.wg[data-align="end"] .sch-people small { margin: 0 calc(8 * var(--s)) 0 0; }
+.wg[data-align="end"] .sch-heading { text-align: right; }
+.wg[data-align="center"] .sch-run { grid-template-areas: "body" "estimate"; grid-template-columns: minmax(0, 1fr); text-align: center; }
+.wg[data-align="center"] .sch-node, .wg[data-align="center"] .sch-path::before { display: none; }
+.wg[data-align="center"] .sch-people { justify-content: center; }
+.wg[data-align="center"] .sch-heading { text-align: center; }
+
+/* Horizontal: Next Segment first and widest, the runs after it along the path to the right. */
+.sch[data-layout="horizontal"] .sch-path { flex-direction: row; gap: calc(36 * var(--s)); }
+.sch[data-layout="horizontal"] .sch-path::before { top: calc(var(--node) / 2 + 3px); right: 0; bottom: auto; left: 0; width: auto; height: 2px; background: linear-gradient(90deg, rgba(var(--g-frame-rgb), .8), rgba(var(--g-frame-rgb), .5) 70%, rgba(var(--g-frame-rgb), 0)); }
+.sch[data-layout="horizontal"] .sch-run {
+  flex: 1 1 0;
+  grid-template-areas: "node" "body" "estimate";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  row-gap: calc(14 * var(--s));
+  min-width: calc(220 * var(--s));
+  text-align: left;
+}
+.sch[data-layout="horizontal"] .sch-run.is-next { flex-grow: 1.9; min-width: calc(380 * var(--s)); }
+.sch[data-layout="horizontal"] .sch-node { justify-self: start; margin: 0 0 0 calc(6 * var(--s)); }
+.sch[data-layout="horizontal"] .sch-run > .sch-estimate { padding-top: calc(6 * var(--s)); font-size: calc(20 * var(--s)); }
+.sch[data-layout="horizontal"] .is-next .sch-node { margin: 0 0 0 calc(2 * var(--s)); }
+
+/* When the schedule moves on: out together, then back in a run at a time. */
+.sch-heading, .sch-run { transition: opacity .35s ease, transform .35s ease; }
+.sch[data-changing] .sch-run { opacity: 0; transform: translateY(calc(14 * var(--s))); }
+.sch[data-layout="horizontal"][data-changing] .sch-run { transform: translateX(calc(20 * var(--s))); }
+.sch[data-entering] .sch-run:nth-child(2) { transition-delay: .09s; }
+.sch[data-entering] .sch-run:nth-child(3) { transition-delay: .18s; }
+.sch[data-entering] .sch-run:nth-child(4) { transition-delay: .27s; }
+.sch[data-entering] .sch-run:nth-child(5) { transition-delay: .36s; }
+
+/* ---------- Incentives ---------- */
+
+.inc {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad-y) var(--pad-x);
+}
+.wg[data-panel="fade"] .inc { padding: var(--fade-pad); padding-top: var(--pad-y); padding-bottom: var(--pad-y); }
+.wg[data-panel="fade"][data-fade="bottom"] .inc { padding-top: calc(var(--h) * .3); }
+/* The kind of incentive, as a name tag. */
+.inc-label {
+  align-self: flex-start;
+  padding: calc(7 * var(--s)) calc(16 * var(--s));
+  font-size: calc(20 * var(--s));
+  background: rgba(var(--g-frame-rgb), .16);
+  border: 1px solid rgba(var(--g-frame-rgb), .6);
+  border-radius: 999px;
+}
+.wg[data-align="center"] .inc-label { align-self: center; }
+.wg[data-align="end"] .inc-label { align-self: flex-end; }
+.inc-dots { position: absolute; top: calc(var(--pad-y) + 12 * var(--s)); right: var(--pad-x); display: flex; gap: calc(9 * var(--s)); }
+.wg[data-align="end"] .inc-dots { right: auto; left: var(--pad-x); }
+.inc-dots span { width: calc(9 * var(--s)); height: calc(9 * var(--s)); background: rgba(var(--g-text-rgb), .25); border-radius: 50%; transition: background .3s ease, transform .3s ease; }
+.inc-dots span.is-on { background: var(--g-accent); transform: scale(1.3); }
+
+.inc-stage { position: relative; flex: 1; min-height: 0; margin-top: calc(14 * var(--s)); }
+.inc-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity .45s ease, transform .45s ease;
+}
+.wg[data-align="center"] .inc-card { text-align: center; }
+.wg[data-align="end"] .inc-card { text-align: right; }
+.inc-card[data-state="before"] { opacity: 0; transform: translateY(calc(14 * var(--s))); }
+.inc-card[data-state="out"] { opacity: 0; transform: translateY(calc(-14 * var(--s))); }
+.inc-name { margin: 0; overflow: hidden; font-size: calc(32 * var(--s)); font-weight: 800; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.inc-bar { display: block; height: calc(24 * var(--s)); margin-top: auto; overflow: hidden; background: rgba(var(--g-text-rgb), .14); border-radius: calc(12 * var(--s)); }
+.inc-bar > span { display: block; width: 0; height: 100%; background: var(--g-money); border-radius: inherit; transition: width 1.4s cubic-bezier(.2, .7, .2, 1); }
+.inc-amounts { display: flex; justify-content: space-between; gap: calc(20 * var(--s)); margin: calc(10 * var(--s)) 0 0; font-size: calc(22 * var(--s)); font-weight: 700; }
+.inc-raised strong { font-variant-numeric: tabular-nums; color: var(--g-money); }
+.inc-left { color: rgba(var(--g-text-rgb), .8); }
+.inc-options { display: flex; gap: calc(28 * var(--s)); margin: auto 0 0; padding: 0; list-style: none; }
+.inc-option { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; gap: calc(8 * var(--s)) calc(10 * var(--s)); align-items: baseline; min-width: 0; font-size: calc(21 * var(--s)); font-weight: 700; text-align: left; }
+.inc-option-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.inc-option-amount { font-variant-numeric: tabular-nums; color: rgba(var(--g-text-rgb), .8); }
+.inc-option .inc-bar { grid-column: 1 / -1; height: calc(12 * var(--s)); margin: 0; }
+.inc-option.is-leading .inc-option-amount { color: var(--g-money); }
+.inc-option:not(.is-leading) .inc-bar > span { background: rgba(var(--g-text-rgb), .55); }
+.inc-message { margin: auto 0; font-size: calc(28 * var(--s)); font-weight: 700; line-height: 1.3; }
+.inc-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(18 * var(--s)); margin: auto 0; }
+.wg[data-align="center"] .inc-total { justify-content: center; }
+.wg[data-align="end"] .inc-total { justify-content: flex-end; }
+.inc-total strong { font-size: calc(60 * var(--s)); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--g-money); }
+.inc-total span { font-size: calc(24 * var(--s)); font-weight: 600; color: rgba(var(--g-text-rgb), .8); }
+
+/* ---------- Text ---------- */
+
+.txt {
+  position: absolute;
+  inset: var(--pad-y) var(--pad-x);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.wg[data-align="center"] .txt { justify-content: center; text-align: center; }
+.wg[data-align="end"] .txt { justify-content: flex-end; text-align: right; }
+.txt[data-style="display"] { font-family: var(--g-font-display); font-weight: 700; }
+.txt[data-style="body"] { font-weight: 700; }
+.txt[data-style="label"] { font-family: var(--g-font-display); font-weight: 700; letter-spacing: .06em; color: var(--g-accent); }

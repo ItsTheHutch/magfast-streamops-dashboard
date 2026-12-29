@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scene</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="stylesheet" href="/graphics/graphics.css">
+  <link rel="stylesheet" href="/graphics/widgets/widgets.css">
+  <!--
+    A scene of widgets, at /graphics/scene/<id>, for an OBS Browser source of 1920×1080 covering
+    the whole canvas. Everywhere without a widget is see-through, so the camera or game goes under
+    it in OBS. The layout is edited on the dashboard's Graphics tab, and changes show here live.
+  -->
+  <style>
+    .sc-item { position: absolute; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/graphics/scene.js"></script>
+</body>
+</html>

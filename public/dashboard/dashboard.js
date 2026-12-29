@@ -28,6 +28,7 @@ import { MACROS } from '/shared/macros.js';
 import { SPREADSHEET_TYPES, SpreadsheetError, readSpreadsheet } from '/shared/spreadsheet.js';
 import { TEMPLATE_CSV, performersFromRows, planImport } from '/shared/performerImport.js';
 import { COLOR_ROLES, FONT_ROLES, ICON_ROLES, SCROLL_SPEED, formatMoney } from '/shared/graphics.js';
+import { createLayoutEditor } from './layoutEditor.js';
 
 /* global io */
 const socket = io();
@@ -2457,6 +2458,10 @@ $('#theme-save-form').addEventListener('submit', async (e) => {
 
 buildThemeSettings();
 
+/* ---------- Graphics tab: scenes and widgets (see layoutEditor.js) ---------- */
+
+const layoutEditor = createLayoutEditor({ request, toast, confirmAction });
+
 /* ---------- Settings tab: section list ---------- */
 
 const sectionLinks = $$('.settings-nav a');
@@ -2663,6 +2668,7 @@ socket.on('timer', ({ serverNow: now, ...state }) => {
 socket.on('graphics', (state) => {
   graphics = state;
   renderGraphics();
+  layoutEditor.render(state);
 });
 socket.on('tiltify', (state) => {
   tiltifyStatus = state;

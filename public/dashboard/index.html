@@ -366,6 +366,53 @@
           </div>
         </section>
       </div>
+
+      <section class="setting-card layout-card" aria-labelledby="layout-title">
+        <header class="card-head">
+          <h2 id="layout-title">Scenes and widgets</h2>
+          <p>Widgets are the pieces of the stream's graphics: the schedule, the incentives, your own text. Add a widget to OBS as its own Browser source and move it there, or arrange widgets here into a scene: one Browser source of 1920×1080 that follows each change as you make it. The camera or game goes under it in OBS.</p>
+        </header>
+
+        <div class="layout-bar">
+          <label class="layout-scene-pick">Scene<select id="layout-scene"></select></label>
+          <div class="layout-scene-actions">
+            <button type="button" id="layout-scene-new" class="btn">New scene</button>
+            <button type="button" id="layout-scene-rename" class="btn">Rename</button>
+            <button type="button" id="layout-scene-delete" class="btn danger">Delete scene</button>
+          </div>
+          <div class="layout-url">
+            <label for="layout-scene-url">Address for OBS</label>
+            <div class="copy-field">
+              <input id="layout-scene-url" readonly spellcheck="false">
+              <button type="button" class="btn copy-btn" data-copy="layout-scene-url" data-copy-name="Scene address" aria-label="Copy the scene's address"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-body">
+          <div class="layout-main">
+            <div class="layout-canvas" id="layout-canvas">
+              <iframe id="layout-preview" title="Scene preview" tabindex="-1"></iframe>
+              <iframe id="layout-omnibar" src="/graphics/omnibar" title="Omnibar over the scene" tabindex="-1" loading="lazy"></iframe>
+              <div class="layout-items" id="layout-items" aria-label="Widgets in this scene"></div>
+              <p class="layout-empty" id="layout-empty" hidden></p>
+            </div>
+            <div class="layout-tools">
+              <label class="check-row"><input type="checkbox" id="layout-show-omnibar" checked> Show the Omnibar</label>
+              <label class="check-row"><input type="checkbox" id="layout-snap" checked> Snap to edges and centers</label>
+              <p class="layout-hint">Drag a widget to move it and a corner to resize it. With one selected, the arrow keys nudge it (with Shift, by 10).</p>
+            </div>
+            <form class="layout-add" id="layout-add" autocomplete="off">
+              <label>Add to this scene<select id="layout-add-widget"></select></label>
+              <button type="submit" class="btn primary">Add</button>
+            </form>
+          </div>
+          <aside class="layout-inspector" id="layout-inspector" aria-label="Selected widget"></aside>
+        </div>
+
+        <h3 class="layout-subhead">All widgets</h3>
+        <ul class="layout-widgets" id="layout-widgets" aria-label="All widgets"></ul>
+      </section>
     </section>
 
     <!-- Settings tab -->
@@ -697,6 +744,18 @@
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn" formnovalidate>Cancel</button>
         <button type="submit" value="save" class="btn primary">Save theme</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="name-dialog" class="dialog" aria-labelledby="name-dialog-title">
+    <form method="dialog" id="name-form" autocomplete="off">
+      <h2 id="name-dialog-title"></h2>
+      <label>Name<input name="name" maxlength="60" required></label>
+      <p class="field-error" id="name-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn primary" id="name-ok">Save</button>
       </div>
     </form>
   </dialog>

@@ -11,6 +11,7 @@ import { checkImageUpload, createGraphics, readPresets } from '../src/graphics.j
 import { createTiltify, parseCampaign } from '../src/tiltify.js';
 import { crossedMilestones, formatMoney, normalizeOmnibar, tickerItems } from '../public/shared/graphics.js';
 import { normalizeLive } from '../public/shared/model.js';
+import { normalizeScene, normalizeWidget, openIncentives, scheduleSlots, starterLayout } from '../public/shared/widgets.js';
 
 const THEMES = path.join(ROOT_DIR, 'themes');
 const tempDir = (t) => {
@@ -233,6 +234,81 @@ test('saved themes: save as new, update, switch and delete, without changing the
   assert.equal(fs.existsSync(path.join(dataDir, 'graphics', 'themes', saved.id)), false);
 });
 
+test('widgets: settings are checked against their type, and fall back to defaults', () => {
+  const w = normalizeWidget({ id: 'a', type: 'schedule', settings: { later: 9, layout: 'diagonal', showPronouns: 'yes', scale: 5, heading: '  Next!  ' } });
+  assert.equal(w.name, 'Schedule');
+  assert.equal(w.settings.later, 4);
+  assert.equal(w.settings.layout, 'vertical');
+  assert.equal(w.settings.showPronouns, true);
+  assert.equal(w.settings.scale, 1.8);
+  assert.equal(w.settings.heading, 'Next!');
+  assert.equal(w.settings.panel, 'fade');
+  assert.equal(normalizeWidget({ id: 'b', type: 'text' }).settings.panel, 'none', 'types have their own look defaults');
+  assert.equal(normalizeWidget({ id: 'c', type: 'nope' }), null);
+  assert.equal(normalizeWidget({ type: 'text' }), null);
+
+  // Scene items stay on the stage and keep a usable size.
+  const scene = normalizeScene({ id: 's', items: [{ id: 'i', widget: 'a', x: 1900, y: -50, width: 5, height: 5000 }, { id: '', widget: 'a' }] });
+  assert.deepEqual(scene.items, [{ id: 'i', widget: 'a', x: 1880, y: 0, width: 40, height: 1080 }]);
+  assert.equal(scene.name, 'Scene');
+
+  const { widgets, scenes } = starterLayout();
+  assert.deepEqual(widgets.map((x) => x.type), ['schedule', 'incentives']);
+  assert.ok(scenes[0].items.every((item) => widgets.some((x) => x.id === item.widget)));
+});
+
+test('the schedule and incentives widgets show the right runs and incentives', () => {
+  const live = normalizeLive({
+    next: { name: 'Majora\'s Mask', estimate: '2:10:00', performers: [{ name: 'Kirara', pronouns: 'she/her' }, { name: '' }, { name: 'Xero' }] },
+    future: [{ name: 'Juggleshow', type: 'host', performers: 'Jules' }, { name: '' }, { name: 'Wind Waker', performers: 'A, B, C' }, { name: 'Race', performers: 'X vs Y' }],
+  });
+  const { next, later } = scheduleSlots(live);
+  assert.deepEqual(next.performers, [{ name: 'Kirara', pronouns: 'she/her' }, { name: 'Xero', pronouns: '' }]);
+  assert.deepEqual(later.map((r) => r.name), ['Juggleshow', 'Wind Waker', 'Race']);
+  assert.deepEqual(later[1].performers.map((p) => p.name), ['A', 'B', 'C']);
+  assert.deepEqual(later[2].performers.map((p) => p.name), ['X vs Y']);
+  assert.equal(scheduleSlots(normalizeLive({ future: [{ name: 'One' }, { name: 'Two' }] })).next.name, 'One', 'the first Future run stands in for an empty Next Segment');
+
+  const list = [
+    { kind: 'target', id: '1', raised: 120, goal: 500 },
+    { kind: 'target', id: '2', raised: 500, goal: 500 },
+    { kind: 'target', id: '3', raised: 5, goal: 0 },
+    { kind: 'poll', id: '4', options: [{ name: 'LINK', raised: 40 }] },
+    { kind: 'poll', id: '5', options: [] },
+  ];
+  assert.deepEqual(openIncentives(list).map((i) => i.id), ['1', '4']);
+  assert.deepEqual(openIncentives(list, { polls: false }).map((i) => i.id), ['1']);
+});
+
+test('graphics: widgets and scenes are added, changed, kept and deleted', (t) => {
+  const dataDir = tempDir(t);
+  const graphics = createGraphics({ dataDir, themesDir: THEMES });
+  let status = graphics.status();
+  assert.equal(status.scenes[0].name, 'Up next', 'a new install starts with the Up next scene');
+
+  const text = graphics.saveWidget({ type: 'text', name: 'BRB', settings: { text: 'Be right back' } });
+  assert.throws(() => graphics.saveWidget({ type: 'clock' }), /no widget of that kind/);
+  const changed = graphics.saveWidget({ id: text.id, type: 'schedule', settings: { scale: 1.5 } });
+  assert.equal(changed.type, 'text', 'a widget keeps its type');
+  assert.equal(changed.settings.text, 'Be right back', 'other settings are kept');
+  assert.equal(changed.settings.scale, 1.5);
+
+  const scene = graphics.saveScene({ name: 'Break', items: [{ id: 'one', widget: text.id, x: 100, y: 100, width: 800, height: 140 }] });
+  assert.throws(() => graphics.saveScene({ id: scene.id, items: [{ id: 'x', widget: 'gone' }] }), /widget was deleted/);
+  assert.throws(() => graphics.saveScene({ id: scene.id, items: [{ id: 'x', widget: text.id }, { id: 'x', widget: text.id }] }), /its own id/);
+  graphics.saveScene({ id: scene.id, name: 'Be right back' });
+  status = createGraphics({ dataDir, themesDir: THEMES }).status();
+  assert.equal(status.scenes.find((s) => s.id === scene.id).name, 'Be right back', 'kept after a restart');
+  assert.equal(status.scenes.find((s) => s.id === scene.id).items.length, 1, 'renaming keeps the items');
+
+  // Deleting a widget takes it out of its scenes.
+  graphics.deleteWidget(text.id);
+  assert.deepEqual(graphics.status().scenes.find((s) => s.id === scene.id).items, []);
+  graphics.deleteScene(scene.id);
+  assert.equal(graphics.status().scenes.some((s) => s.id === scene.id), false);
+  assert.throws(() => graphics.deleteScene(scene.id), /already deleted/);
+});
+
 test('Tiltify campaign links and IDs', () => {
   assert.deepEqual(parseCampaign('https://tiltify.com/@magfast/magfast-2026'), { kind: 'campaign', owner: 'magfast', slug: 'magfast-2026' });
   assert.deepEqual(parseCampaign('tiltify.com/+magfest/childs-play-2026?ref=x'), { kind: 'team', owner: 'magfest', slug: 'childs-play-2026' });
@@ -376,5 +452,10 @@ test('the server celebrates a milestone when the total passes it, and serves upl
 
   // The graphics pages and theme files are served.
   assert.equal((await fetch(`http://127.0.0.1:${port}/graphics/omnibar`)).status, 200);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/graphics/scene/up-next`)).status, 200);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/widgets/up-next-schedule`)).status, 200);
+  const { widget } = await request('graphics:widget-save', { type: 'text' });
+  assert.equal(widget.type, 'text');
+  assert.equal((await request('graphics:scene-save', { name: 'Break', items: [{ id: 'a', widget: widget.id }] })).scene.items.length, 1);
   assert.equal((await fetch(`http://127.0.0.1:${port}/themes/oot-2026/theme.css`)).status, 200);
 });

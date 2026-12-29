@@ -98,3 +98,45 @@
 .ob-cel-title { text-shadow: 0 0 16px rgba(var(--g-accent-rgb), .6), 0 2px 0 rgba(0, 0, 0, .5); }
 .ob-cel-line .ob-text { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .ob-cel-amount { text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
+
+/* ---------- Widgets ---------- */
+
+.wg-kicker { text-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 0 14px rgba(var(--g-accent-rgb), .35); }
+/* Widgets often sit over a full-screen camera, so text keeps a shadow under it. */
+.sch-name, .sch-people li, .inc-name, .inc-message, .txt { text-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 0 18px rgba(0, 0, 0, .35); }
+.is-next .sch-name { text-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 22px rgba(0, 0, 0, .4); }
+
+/* The box: an in-game dialogue box, deep blue with a fine double gold edge and the green
+   "more to come" arrow bobbing in its corner. */
+.wg[data-panel="box"] {
+  background:
+    linear-gradient(180deg, rgba(var(--g-frame-rgb), .1), rgba(var(--g-frame-rgb), 0) 45%),
+    rgba(var(--g-panel-rgb), var(--g-panel-opacity));
+  border-color: var(--g-frame);
+  border-radius: calc(22 * var(--s));
+  box-shadow:
+    inset 0 0 0 calc(5 * var(--s)) rgba(var(--g-panel-rgb), .9),
+    inset 0 0 0 calc(6 * var(--s)) rgba(var(--g-frame-rgb), .45),
+    0 calc(12 * var(--s)) calc(30 * var(--s)) rgba(0, 0, 0, .45);
+}
+.wg[data-panel="box"][data-type="incentives"]::after {
+  content: "";
+  position: absolute;
+  right: calc(22 * var(--s));
+  bottom: calc(12 * var(--s));
+  border-top: calc(12 * var(--s)) solid var(--g-money);
+  border-right: calc(9 * var(--s)) solid transparent;
+  border-left: calc(9 * var(--s)) solid transparent;
+  filter: drop-shadow(0 0 4px rgba(var(--g-money-rgb), .7));
+  animation: wg-bob .7s ease-in-out infinite alternate;
+}
+@keyframes wg-bob {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+.inc-label { background: rgba(var(--g-frame-rgb), .2); border-color: var(--g-frame); }
+.inc-bar > span { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .25); }
+.inc-total strong { text-shadow: 0 3px 0 rgba(0, 0, 0, .5); }
+
+/* The schedule's path is gold, and Next Segment's marker is a glowing rupee green. */
+.sch-node { box-shadow: 0 0 8px rgba(var(--g-frame-rgb), .45); }

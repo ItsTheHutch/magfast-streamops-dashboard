@@ -304,6 +304,9 @@ export function createApp(config) {
 
   app.use('/shared', express.static(path.join(ROOT_DIR, 'public', 'shared')));
   app.use('/overlay', express.static(path.join(ROOT_DIR, 'public', 'overlay')));
+  // A widget on its own (/widgets/<id>) and a scene of widgets (/graphics/scene/<id>).
+  app.get('/widgets/:id', (req, res) => res.sendFile(path.join(ROOT_DIR, 'public', 'graphics', 'widget.html')));
+  app.get('/graphics/scene/:id', (req, res) => res.sendFile(path.join(ROOT_DIR, 'public', 'graphics', 'scene.html')));
   app.use('/graphics', express.static(path.join(ROOT_DIR, 'public', 'graphics'), { extensions: ['html'] }));
   app.use('/themes', express.static(config.themesDir ?? path.join(ROOT_DIR, 'themes'), { index: false }));
   app.use('/', express.static(path.join(ROOT_DIR, 'public', 'dashboard')));
@@ -375,6 +378,29 @@ export function createApp(config) {
 
     handle(socket, 'graphics:omnibar', (payload) => {
       graphics.saveOmnibar(payload, tiltify.total()?.value ?? null);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    // Widgets and scenes. Scene saves come many times a second while a widget is dragged in the
+    // editor, so OBS follows along.
+    handle(socket, 'graphics:widget-save', (payload) => {
+      const widget = graphics.saveWidget(payload);
+      io.emit('graphics', graphicsMessage());
+      return { widget };
+    });
+    handle(socket, 'graphics:widget-delete', (payload) => {
+      graphics.deleteWidget(payload?.id);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+    handle(socket, 'graphics:scene-save', (payload) => {
+      const scene = graphics.saveScene(payload);
+      io.emit('graphics', graphicsMessage());
+      return { scene };
+    });
+    handle(socket, 'graphics:scene-delete', (payload) => {
+      graphics.deleteScene(payload?.id);
       io.emit('graphics', graphicsMessage());
       return {};
     });

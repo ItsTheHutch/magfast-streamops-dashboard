@@ -12,7 +12,8 @@ What it does (✅ done, 🚧 planned):
 - ✅ Import the run order from Horaro, show it on Schedule, and fill Edit Segment from it
 - ✅ Omnibar browser source: rotating logos, an info ticker, the Tiltify donation total and milestone celebrations
 - ✅ Broadcast themes: each year's look as a theme, with colors, fonts and icons changeable in Settings
-- 🚧 Scene graphics: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Coming up next, Child's Play Info
+- ✅ Widgets (schedule, incentives, text) as their own OBS sources, and a scene editor to arrange them live, starting with an Up next scene
+- 🚧 More widgets and scenes: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Child's Play Info
 - ✅ Update the Twitch stream title and category from the Dashboard
 
 ## Requirements
@@ -140,6 +141,19 @@ How it works:
 - **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration in the middle of the bar, where the ticker is; the ticker carries on afterwards. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
 - **Logos:** shown one at a time, in the order set here. PNG, JPG, WebP, GIF or SVG, up to 5 MB, kept in `data/graphics/`.
 
+**Graphics tab: scenes and widgets.** Widgets are the pieces of the graphics, each with its own settings, and they can be used two ways.
+
+- **On its own:** each widget has an address (`http://localhost:3000/widgets/<id>`) for a Browser source of its own. It fills whatever size the source is, so it can be moved and resized in OBS like any source. The editor gives the source size that matches how it looks in a scene.
+- **In a scene:** a scene is a saved 1920×1080 layout of widgets (`http://localhost:3000/graphics/scene/<id>`), for one Browser source over the whole canvas, with the camera or game under it and the Omnibar on top. Anywhere without a widget is see-through.
+- **The editor:** drag a widget on the scene's live preview to move it, or a corner to resize it. Edges snap to the stage's edges and middle, the top of the Omnibar and the other widgets (hold Alt to place freely, or turn snapping off). With a widget selected, the arrow keys nudge it (Shift for 10 pixels) and Delete takes it out of the scene. X, Y, width and height can also be typed in. Every change is saved as it's made, and the scene in OBS follows along.
+- **Settings:** the panel beside the preview changes the selected widget: what it shows, its background (a fade from one edge for laying over a full-screen camera, a box, or none), text alignment and text size. A widget can be in several scenes, and changes show everywhere it is.
+- **Widgets so far:**
+  - **Schedule:** Next Segment and the Future runs after it, as a path with a marker for each run and Next Segment's lit. Vertical (a sidebar) or horizontal (a strip). Its name, category, estimate, performers and pronouns can each be shown or hidden, and runs that don't fit the box are left off.
+  - **Incentives:** the open incentives and bid wars from Tiltify, taking turns. Targets that are met drop out; with none open it shows the ticker's messages, the donation total, or nothing.
+  - **Text:** words of your own, sized to fill the box.
+- **To start:** a new install has an **Up next** scene, with a Schedule sidebar down the right and an Incentives card at the bottom left, for a full-screen camera under it.
+- **Stored:** widgets and scenes are kept in `data/graphics.json`.
+
 **Settings tab: Tiltify.**
 
 1. In Tiltify's [developer hub](https://app.tiltify.com/developers), create an application. Its Redirect URI isn't used, so set it to `http://localhost`.
@@ -192,7 +206,7 @@ How it works:
 
 **Settings tab: NUCLEAR RESET.** **Reset All Data** (at the very bottom) erases all data and settings, back to a fresh install.
 
-- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the Tiltify settings, the broadcast theme's colors, fonts, icons and saved themes, the Omnibar's messages, milestones and logos, the output folder, the file locations and the uploaded timer font.
+- **Erased:** every performer, the Live Segment, Next Segment, Future runs, the timer, the imported schedule, the Horaro settings, the Twitch connection and app credentials, the Tiltify settings, the broadcast theme's colors, fonts, icons and saved themes, the Omnibar's messages, milestones and logos, the widgets and scenes (back to the starting Up next scene), the output folder, the file locations and the uploaded timer font.
 - **Blanked:** every OBS text file, Core and Host alike, at both the old and the default locations.
 
 **Backups for both resets:** they ask for confirmation first, with Cancel selected by default. They copy the data files, and the uploaded fonts and logos, into `data/backups/<date-time>-<reason>/` before changing anything. To undo a reset, stop the server, copy the files from that folder back into `data/`, and start it again.

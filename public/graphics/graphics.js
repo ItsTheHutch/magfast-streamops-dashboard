@@ -10,17 +10,20 @@ const socket = io();
 const latest = new Map();
 const listeners = new Map();
 
+// The latest of every event is kept, so something that starts listening later (a widget added to
+// a scene, say) still gets the state that arrived before it.
+socket.onAny((event, data) => {
+  latest.set(event, data);
+  for (const listener of [...(listeners.get(event) ?? [])]) listener(data);
+});
+
 // Calls fn with each update of an event, starting with the latest one if it has already arrived.
+// Returns a function that stops the calls.
 export function on(event, fn) {
-  if (!listeners.has(event)) {
-    listeners.set(event, new Set());
-    socket.on(event, (data) => {
-      latest.set(event, data);
-      for (const listener of listeners.get(event)) listener(data);
-    });
-  }
+  if (!listeners.has(event)) listeners.set(event, new Set());
   listeners.get(event).add(fn);
   if (latest.has(event)) fn(latest.get(event));
+  return () => listeners.get(event).delete(fn);
 }
 
 /* ---------- Stage ---------- */
@@ -105,10 +108,10 @@ async function loadTheme(theme) {
 on('graphics', ({ theme }) => applyTheme(theme));
 
 // Calls fn with the theme each time it changes, once it's applied: for pages that use its labels
-// or icons.
+// or icons. Returns a function that stops the calls.
 export function onTheme(fn) {
   let last = '';
-  on('graphics', async ({ theme }) => {
+  return on('graphics', async ({ theme }) => {
     await applyTheme(theme);
     const key = JSON.stringify(theme);
     if (key !== last) {
