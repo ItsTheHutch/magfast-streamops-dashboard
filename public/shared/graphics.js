@@ -35,9 +35,28 @@ export const DEFAULT_LABELS = {
   celebrate: 'Milestone reached!',
 };
 
+// The Omnibar's own colors: one picked on the Graphics tab, or (null) the theme's color it
+// follows, or a fixed default.
+export const BAR_COLORS = [
+  { key: 'background', label: 'Background', hint: 'Behind everything on the bar', follows: 'panel' },
+  { key: 'line', label: 'Top line', hint: 'Along the top edge of the bar', fallback: '#000000' },
+  { key: 'separator', label: 'Separators', hint: 'Between the logos, ticker and total', follows: 'frame' },
+];
+
+// How thick the line along the top of the Omnibar is, in pixels (0 for no line).
+export const LINE_WIDTH = { min: 0, max: 12, default: 2 };
+
+// What divides the logos, the ticker and the total.
+export const SEPARATORS = [
+  { key: 'diamond', label: 'Line and diamond' },
+  { key: 'line', label: 'Line' },
+  { key: 'none', label: 'None' },
+];
+
 export const MAX_MESSAGES = 50;
 export const MAX_MILESTONES = 30;
 export const MAX_LOGOS = 30;
+export const MAX_TOTAL_ICONS = 12;
 
 // How fast a ticker line too long for the bar slides along, in pixels a second.
 export const SCROLL_SPEED = { min: 60, max: 400, default: 170 };
@@ -79,6 +98,9 @@ export function defaultOmnibar() {
     logoSeconds: 15,
     totalLabel: 'raised for Child\'s Play',
     milestones: [],
+    colors: { background: null, line: null, separator: null },
+    lineWidth: LINE_WIDTH.default,
+    separator: 'diamond',
   };
 }
 
@@ -109,7 +131,18 @@ export function normalizeOmnibar(raw) {
     logoSeconds: Math.round(clampNumber(r.logoSeconds, 4, 120, d.logoSeconds)),
     totalLabel: r.totalLabel === undefined ? d.totalLabel : cleanText(r.totalLabel, 80),
     milestones,
+    colors: Object.fromEntries(BAR_COLORS.map(({ key }) => [key, isHexColor(r.colors?.[key]) ? r.colors[key].toLowerCase() : null])),
+    lineWidth: Math.round(clampNumber(r.lineWidth, LINE_WIDTH.min, LINE_WIDTH.max, d.lineWidth)),
+    separator: SEPARATORS.some((sep) => sep.key === r.separator) ? r.separator : d.separator,
   };
+}
+
+// The donation total's icon for an amount: of the icons set for totals ({ from, ... }), the one
+// with the highest starting amount the total has reached, or null (the theme's own icon).
+export function totalIconFor(icons, value) {
+  let found = null;
+  for (const icon of icons ?? []) if (value >= icon.from && (!found || icon.from > found.from)) found = icon;
+  return found;
 }
 
 // "$12,345", or "$12,345.67" with cents.

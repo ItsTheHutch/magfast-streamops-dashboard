@@ -1,5 +1,5 @@
 import { on, onTheme } from './graphics.js';
-import { SCROLL_SPEED, formatMoney, tickerItems } from '/shared/graphics.js';
+import { SCROLL_SPEED, formatMoney, tickerItems, totalIconFor } from '/shared/graphics.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -8,6 +8,28 @@ let theme = null;
 let omnibar = null;
 let live = null;
 let tiltify = null;
+let totalIcons = [];
+
+/* ---------- The bar's colors and separators ---------- */
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
+
+// Colors picked on the Graphics tab replace the theme's; without one, omnibar.css uses the theme's.
+function renderLook({ colors, lineWidth, separator }) {
+  const bar = $('omnibar');
+  const set = (name, hex) => {
+    if (hex) bar.style.setProperty(name, hex);
+    else bar.style.removeProperty(name);
+  };
+  set('--ob-bg-rgb', colors.background && rgb(colors.background));
+  set('--ob-line', colors.line);
+  bar.style.setProperty('--ob-line-width', `${lineWidth}px`);
+  set('--ob-sep', colors.separator);
+  set('--ob-sep-rgb', colors.separator && rgb(colors.separator));
+  // The diamond glows in the theme's accent, or in its own color once one is picked.
+  set('--ob-sep-glow-rgb', colors.separator && rgb(colors.separator));
+  bar.dataset.separator = separator;
+}
 
 /* ---------- Logos ---------- */
 
@@ -187,9 +209,110 @@ function recrawl() {
 
 let shownTotal = null;
 let countFrame = null;
+let onScreen = null; // the amount showing, which lags the total while counting up
 
-function setAmount(value, currency) {
+// `measuring` writes an amount only to find its width, so the icon stays as it is.
+function setAmount(value, currency, { measuring = false } = {}) {
   $('amount').textContent = formatMoney(value, currency);
+  if (measuring) return;
+  onScreen = value;
+  if (theme) wantIcon(iconFor(value));
+}
+
+/* ---------- The total's icon, which can change with the total ---------- */
+
+// Each icon set for a range of totals takes over once the total reaches its amount; below them
+// all, the theme's own icon shows. A change plays as a pixel swap: the old icon breaks into ever
+// bigger pixels, and the new one resolves out of them.
+const iconFor = (value) => totalIconFor(totalIcons, value)?.url ?? theme?.icons.total?.url ?? null;
+const PIXEL_STEPS = [2, 3, 4, 6, 8, 11, 14];
+const PIXEL_STEP_MS = 50;
+let shownIcon;          // the address showing (null for none); undefined until the first is shown
+let wantedIcon = null;
+let swapping = false;
+const pixels = document.createElement('canvas'); // the icon drawn small, then scaled up blocky
+
+function wantIcon(url) {
+  wantedIcon = url;
+  if (shownIcon === undefined) {
+    shownIcon = url;
+    showIcon(url);
+  } else if (!swapping && url !== shownIcon) swapIcons();
+}
+
+function showIcon(url) {
+  const img = $('total-icon');
+  if (url) {
+    if (img.getAttribute('src') !== url) img.src = url;
+    delete $('total-icon-box').dataset.none;
+  } else {
+    img.removeAttribute('src');
+    $('total-icon-box').dataset.none = '';
+  }
+}
+
+async function loadImage(url) {
+  if (!url) return null;
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+// Draws an image into the canvas over the icon in blocks `size` pixels across (1 is sharp).
+function drawPixels(canvas, img, size) {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, width, height);
+  if (size <= 1) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, width, height);
+    return;
+  }
+  pixels.width = Math.max(1, Math.ceil(width / size));
+  pixels.height = Math.max(1, Math.ceil(height / size));
+  const small = pixels.getContext('2d');
+  small.imageSmoothingEnabled = true;
+  small.clearRect(0, 0, pixels.width, pixels.height);
+  small.drawImage(img, 0, 0, pixels.width, pixels.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(pixels, 0, 0, pixels.width, pixels.height, 0, 0, pixels.width * size, pixels.height * size);
+}
+
+async function pixelate(img, steps) {
+  const canvas = $('total-pixels');
+  const box = $('total-icon');
+  canvas.width = Math.max(1, Math.round(box.offsetWidth));
+  canvas.height = Math.max(1, Math.round(box.offsetHeight));
+  for (const size of steps) {
+    drawPixels(canvas, img, size);
+    await wait(PIXEL_STEP_MS);
+  }
+}
+
+// Plays swaps until the icon showing is the one wanted (the total can pass several amounts while
+// counting up; each swap goes straight to the latest).
+async function swapIcons() {
+  swapping = true;
+  const box = $('total-icon-box');
+  while (wantedIcon !== shownIcon) {
+    const target = wantedIcon;
+    const [from, to] = await Promise.all([loadImage(shownIcon), loadImage(target)]);
+    box.dataset.swapping = '';
+    if (from) await pixelate(from, [1, ...PIXEL_STEPS]);
+    showIcon(to ? target : null);
+    if (to) {
+      await $('total-icon').decode().catch(() => {});
+      await pixelate(to, [...PIXEL_STEPS].reverse().concat(1));
+    }
+    delete box.dataset.swapping;
+    shownIcon = target;
+  }
+  swapping = false;
 }
 
 // Counts up to a new total, and the icon hops. The total takes the room it needs, so it grows
@@ -208,8 +331,9 @@ function renderTotal(total) {
   }
   const from = shownTotal;
   shownTotal = value;
-  setAmount(value, currency);
+  setAmount(value, currency, { measuring: true });
   amount.style.minWidth = `${amount.offsetWidth}px`;
+  setAmount(from, currency);
   const box = $('total');
   delete box.dataset.bump;
   void box.offsetWidth;
@@ -289,9 +413,7 @@ async function playCelebrations() {
 
 onTheme((next) => {
   theme = next;
-  const icon = $('total-icon');
-  if (theme.icons.total?.url) icon.src = theme.icons.total.url;
-  else icon.removeAttribute('src');
+  if (onScreen !== null) wantIcon(iconFor(onScreen));
   refreshItems();
 });
 
@@ -306,6 +428,9 @@ on('graphics', (state) => {
     tickerTimer = setTimeout(itemTimeUp, omnibar.itemSeconds * 1000);
   }
   renderLogos(state.logos, omnibar.logoSeconds);
+  renderLook(omnibar);
+  totalIcons = state.totalIcons ?? [];
+  if (theme && onScreen !== null) wantIcon(iconFor(onScreen));
   $('total-label').textContent = omnibar.totalLabel;
   refreshItems();
 });

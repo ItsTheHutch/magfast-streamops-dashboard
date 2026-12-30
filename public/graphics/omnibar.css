@@ -3,9 +3,18 @@
   an 80px bar along the bottom of the 1920×1080 stage. The logos and total take only the room they
   need, so the ticker gets the rest. Milestone celebrations play in the ticker's space.
   This file is the layout and motion; the theme's stylesheet (themes/<id>/theme.css) adds its look.
+
+  The bar's background and separators use the theme's panel and frame colors, and its top line is
+  black, unless colors are picked on the dashboard's Graphics tab, which the page sets on .omnibar.
 */
 
 .omnibar {
+  --ob-bg-rgb: var(--g-panel-rgb);
+  --ob-line: #000;
+  --ob-line-width: 2px;
+  --ob-sep: var(--g-frame);
+  --ob-sep-rgb: var(--g-frame-rgb);
+  --ob-sep-glow-rgb: var(--g-accent-rgb);
   position: absolute;
   right: 0;
   bottom: 0;
@@ -13,8 +22,53 @@
   display: flex;
   align-items: stretch;
   height: 80px;
-  background: rgba(var(--g-panel-rgb), var(--g-panel-opacity));
+  background: rgba(var(--ob-bg-rgb), var(--g-panel-opacity));
+  /* The bar's 80px are inside the line, so a thicker line grows upward. */
+  border-top: var(--ob-line-width) solid var(--ob-line);
 }
+
+/* ---------- Separators between the logos, ticker and total ---------- */
+
+.ob-logos, .ob-total { position: relative; }
+.omnibar[data-separator="diamond"] .ob-logos::before,
+.omnibar[data-separator="diamond"] .ob-total::before,
+.omnibar[data-separator="line"] .ob-logos::before,
+.omnibar[data-separator="line"] .ob-total::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(var(--ob-sep-rgb), 0), var(--ob-sep) 30%, var(--ob-sep) 70%, rgba(var(--ob-sep-rgb), 0));
+}
+/* Just a line: solid, a little bolder, from near the top to near the bottom. */
+.omnibar[data-separator="line"] .ob-logos::before,
+.omnibar[data-separator="line"] .ob-total::before {
+  top: 18px;
+  bottom: 18px;
+  width: 2px;
+  background: var(--ob-sep);
+  border-radius: 1px;
+}
+.ob-logos::before { right: 0; }
+.ob-total::before { left: 0; }
+.omnibar[data-separator="line"] .ob-logos::before { right: -1px; }
+.omnibar[data-separator="line"] .ob-total::before { left: -1px; }
+/* A diamond at the middle of each line. */
+.omnibar[data-separator="diamond"] .ob-logos::after,
+.omnibar[data-separator="diamond"] .ob-total::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -5px;
+  background: var(--ob-sep);
+  box-shadow: 0 0 0 2px rgba(var(--ob-bg-rgb), 1), 0 0 10px rgba(var(--ob-sep-glow-rgb), .6);
+  transform: rotate(45deg);
+}
+.ob-logos::after { right: -4px; }
+.ob-total::after { left: -4px; }
 
 /* ---------- Logos: one at a time, crossfading ---------- */
 
@@ -120,8 +174,20 @@
   gap: 12px;
   padding: 0 24px 0 22px;
 }
-.ob-total-icon { flex: none; height: 52px; }
-.ob-total-icon:not([src]) { display: none; }
+/* The icon, and a canvas over it that plays the pixel swap when the icon changes. */
+.ob-total-icon { position: relative; display: block; flex: none; height: 52px; }
+.ob-total-icon[data-none] { display: none; }
+.ob-total-icon img { display: block; height: 100%; }
+.ob-total-icon canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ob-total-icon[data-swapping] img { visibility: hidden; }
+.ob-total-icon:not([data-swapping]) canvas { display: none; }
 .ob-total-text { display: flex; flex-direction: column; line-height: 1; }
 .ob-amount {
   font-size: 44px;

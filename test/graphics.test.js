@@ -9,7 +9,7 @@ import { createApp } from '../src/app.js';
 import { ROOT_DIR } from '../src/config.js';
 import { checkImageUpload, createGraphics, readPresets } from '../src/graphics.js';
 import { createTiltify, parseCampaign } from '../src/tiltify.js';
-import { crossedMilestones, formatMoney, normalizeOmnibar, tickerItems } from '../public/shared/graphics.js';
+import { crossedMilestones, formatMoney, normalizeOmnibar, tickerItems, totalIconFor } from '../public/shared/graphics.js';
 import { normalizeLive } from '../public/shared/model.js';
 
 const THEMES = path.join(ROOT_DIR, 'themes');
@@ -65,6 +65,68 @@ test('Omnibar settings are cleaned up', () => {
   assert.equal(formatMoney(18250.99), '$18,250');
   assert.equal(formatMoney(18250.5, 'USD', { cents: true }), '$18,250.50');
   assert.equal(formatMoney(5, 'nope'), '$5');
+});
+
+test('the bar\'s colors follow the theme until picked, and separators have three styles', () => {
+  const d = normalizeOmnibar({});
+  assert.deepEqual(d.colors, { background: null, line: null, separator: null });
+  assert.equal(d.separator, 'diamond');
+  assert.equal(d.lineWidth, 2);
+  assert.equal(normalizeOmnibar({ lineWidth: 40 }).lineWidth, 12);
+  assert.equal(normalizeOmnibar({ lineWidth: 0 }).lineWidth, 0);
+  assert.equal(normalizeOmnibar({ lineWidth: 'x' }).lineWidth, 2);
+  const o = normalizeOmnibar({ colors: { background: '#1A2B3C', line: 'red', separator: '#ffffff', extra: '#000000' }, separator: 'line' });
+  assert.deepEqual(o.colors, { background: '#1a2b3c', line: null, separator: '#ffffff' });
+  assert.equal(o.separator, 'line');
+  assert.equal(normalizeOmnibar({ separator: 'zigzag' }).separator, 'diamond');
+  assert.equal(normalizeOmnibar({ separator: 'none' }).separator, 'none');
+});
+
+test('the total\'s icon is the one with the highest amount the total has reached', () => {
+  const icons = [{ id: 'blue', from: 1000 }, { id: 'red', from: 5000 }, { id: 'gold', from: 20000 }];
+  assert.equal(totalIconFor(icons, 999.99), null);
+  assert.equal(totalIconFor(icons, 1000).id, 'blue');
+  assert.equal(totalIconFor(icons, 19999).id, 'red');
+  assert.equal(totalIconFor([...icons].reverse(), 25000).id, 'gold');
+  assert.equal(totalIconFor([], 5), null);
+});
+
+test('icons for ranges of totals are uploaded, re-ranged, replaced and deleted', (t) => {
+  const dataDir = tempDir(t);
+  const graphics = createGraphics({ dataDir, themesDir: THEMES });
+  const png = fs.readFileSync(path.join(ROOT_DIR, 'public', 'dashboard', 'img', 'favicon-32.png'));
+  const svg = fs.readFileSync(path.join(THEMES, 'oot-2026', 'rupee.svg'));
+
+  const red = graphics.addTotalIcon('red.png', png, '5000');
+  const blue = graphics.addTotalIcon('blue.svg', svg, 1000);
+  let icons = graphics.status().totalIcons;
+  assert.deepEqual(icons.map((i) => [i.name, i.from]), [['blue', 1000], ['red', 5000]], 'lowest first');
+  assert.match(icons[0].url, new RegExp(`^/graphics-assets/total/${blue.id}\\?v=\\d+$`));
+  assert.equal(graphics.totalIconAsset(red.id).contentType, 'image/png');
+  assert.throws(() => graphics.addTotalIcon('again.png', png, 5000), /Two icons start at \$5,000/);
+  assert.throws(() => graphics.addTotalIcon('bad.png', svg, 7000), /isn't a valid \.png/);
+  assert.equal(graphics.status().totalIcons.length, 2, 'a failed upload adds nothing');
+
+  graphics.setTotalIcons([{ id: red.id, from: 500 }, { id: blue.id, from: 2500 }]);
+  assert.deepEqual(graphics.status().totalIcons.map((i) => [i.name, i.from]), [['red', 500], ['blue', 2500]]);
+  assert.throws(() => graphics.setTotalIcons([{ id: red.id, from: 1 }, { id: blue.id, from: 1 }]), /Two icons start at \$1/);
+  assert.throws(() => graphics.setTotalIcons([{ id: 'gone', from: 1 }]), /deleted/);
+
+  const oldFile = graphics.totalIconAsset(red.id).path;
+  graphics.replaceTotalIcon(red.id, 'ruby.svg', svg);
+  icons = graphics.status().totalIcons;
+  assert.equal(icons[0].name, 'ruby');
+  assert.equal(icons[0].from, 500, 'a new image keeps its amount');
+  assert.equal(fs.existsSync(oldFile), false);
+
+  // Saved, and read back.
+  const again = createGraphics({ dataDir, themesDir: THEMES });
+  assert.deepEqual(again.status().totalIcons.map((i) => [i.name, i.from]), [['ruby', 500], ['blue', 2500]]);
+
+  const blueFile = graphics.totalIconAsset(blue.id).path;
+  graphics.setTotalIcons([{ id: red.id, from: 500 }]);
+  assert.equal(fs.existsSync(blueFile), false);
+  assert.equal(graphics.totalIconAsset(blue.id), null);
 });
 
 test('milestones are passed when the total goes above them', () => {
@@ -373,6 +435,14 @@ test('the server celebrates a milestone when the total passes it, and serves upl
   assert.match(got.headers.get('content-security-policy'), /default-src 'none'.*sandbox/);
   const bad = await fetch(`http://127.0.0.1:${port}/api/graphics/logo`, { method: 'PUT', headers: { 'X-Filename': 'x.png' }, body: 'nope' });
   assert.equal(bad.status, 400);
+
+  // An icon for totals from $5,000, and its new amount.
+  const added = await fetch(`http://127.0.0.1:${port}/api/graphics/total-icon?from=5000`, { method: 'PUT', headers: { 'X-Filename': 'red.svg' }, body: svg });
+  const { icon } = await added.json();
+  assert.equal(icon.from, 5000);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/graphics-assets/total/${icon.id}`)).headers.get('content-type'), 'image/svg+xml');
+  assert.equal((await request('graphics:total-icons', { icons: [{ id: icon.id, from: 7500 }] })).ok, true);
+  assert.equal((await request('graphics:total-icons', { icons: [{ id: 'gone', from: 1 }] })).ok, false);
 
   // The graphics pages and theme files are served.
   assert.equal((await fetch(`http://127.0.0.1:${port}/graphics/omnibar`)).status, 200);

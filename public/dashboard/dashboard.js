@@ -27,7 +27,7 @@ import { TITLE_MAX, TITLE_PLACEHOLDERS, fillTitle, unknownPlaceholders } from '/
 import { MACROS } from '/shared/macros.js';
 import { SPREADSHEET_TYPES, SpreadsheetError, readSpreadsheet } from '/shared/spreadsheet.js';
 import { TEMPLATE_CSV, performersFromRows, planImport } from '/shared/performerImport.js';
-import { COLOR_ROLES, FONT_ROLES, ICON_ROLES, SCROLL_SPEED, formatMoney } from '/shared/graphics.js';
+import { BAR_COLORS, COLOR_ROLES, FONT_ROLES, ICON_ROLES, LINE_WIDTH, SCROLL_SPEED, SEPARATORS, formatMoney } from '/shared/graphics.js';
 
 /* global io */
 const socket = io();
@@ -1911,6 +1911,8 @@ function renderGraphics() {
   renderMilestones(omnibar.milestones);
   renderLogos(graphics.logos);
   $('#gfx-logos').style.setProperty('--logo-panel', graphics.theme.colors.panel);
+  renderBarLook();
+  renderTotalIcons();
   renderThemeSettings();
 }
 
@@ -2129,6 +2131,236 @@ $('#gfx-logo-file').addEventListener('change', async () => {
   if (added) toast(added === 1 ? 'Logo added.' : `${added} logos added.`);
 });
 
+/* Bar look: the Omnibar's colors and separators */
+
+// The color in use for each of the bar's parts: the one picked, or else the theme's (or the default).
+const unpickedColor = ({ follows, fallback }) => (follows ? graphics.theme.colors[follows] : fallback);
+const barColor = (key) => graphics.omnibar.colors[key] ?? unpickedColor(BAR_COLORS.find((c) => c.key === key));
+let barColorTimer = null;
+
+function buildBarLook() {
+  $('#gfx-bar-colors').replaceChildren(...BAR_COLORS.map(({ key, label, hint }) => {
+    const row = Object.assign(document.createElement('div'), { className: 'bar-color' });
+    row.dataset.key = key;
+    const pick = Object.assign(document.createElement('label'), { className: 'theme-color' });
+    const input = Object.assign(document.createElement('input'), { type: 'color', id: `gfx-color-${key}` });
+    const text = document.createElement('span');
+    text.innerHTML = '<strong></strong><small></small>';
+    $('strong', text).textContent = label;
+    $('small', text).textContent = hint;
+    const code = document.createElement('code');
+    pick.append(input, text, code);
+    const { follows } = BAR_COLORS.find((c) => c.key === key);
+    const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn bar-color-reset', textContent: follows ? 'Use the theme\'s' : 'Use the default' });
+    reset.setAttribute('aria-label', `${reset.textContent} color for the ${label.toLowerCase()}`);
+    input.addEventListener('input', () => {
+      code.textContent = input.value;
+      const color = input.value;
+      clearTimeout(barColorTimer);
+      barColorTimer = setTimeout(() => saveBarColor(key, color), 200);
+    });
+    reset.addEventListener('click', () => saveBarColor(key, null));
+    row.append(pick, reset);
+    return row;
+  }));
+
+  // The top line's thickness, under its color.
+  const width = Object.assign(document.createElement('label'), { className: 'gfx-speed bar-line-width' });
+  width.innerHTML = 'Top line thickness <small>0 takes the line away.</small><span class="gfx-speed-row"><span aria-hidden="true">Thinner</span><input type="range" id="gfx-line-width" step="1"><span aria-hidden="true">Thicker</span><output id="gfx-line-width-value"></output></span>';
+  $('.bar-color[data-key="line"]', $('#gfx-bar-colors')).after(width);
+  const slider = $('#gfx-line-width');
+  Object.assign(slider, { min: LINE_WIDTH.min, max: LINE_WIDTH.max });
+  let widthTimer = null;
+  slider.addEventListener('input', () => {
+    const lineWidth = Number(slider.value);
+    showLineWidth(lineWidth);
+    clearTimeout(widthTimer);
+    widthTimer = setTimeout(() => saveOmnibar({ lineWidth }), 200);
+  });
+
+  $('#gfx-separators').replaceChildren(...SEPARATORS.map(({ key, label }) => {
+    const choice = Object.assign(document.createElement('label'), { className: 'sep-choice' });
+    const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'gfx-separator', value: key });
+    const sample = Object.assign(document.createElement('span'), { className: 'sep-sample' });
+    sample.dataset.sep = key;
+    sample.setAttribute('aria-hidden', 'true');
+    sample.innerHTML = '<i></i>';
+    choice.append(radio, sample, document.createTextNode(label));
+    radio.addEventListener('change', () => saveOmnibar({ separator: key }));
+    return choice;
+  }));
+}
+
+// A color the same as the theme's (or the default) is saved as not picked, so it keeps following it.
+function saveBarColor(key, value) {
+  const color = value && value !== unpickedColor(BAR_COLORS.find((c) => c.key === key)) ? value : null;
+  saveOmnibar({ colors: { ...graphics.omnibar.colors, [key]: color } });
+}
+
+const showLineWidth = (px) => {
+  $('#gfx-line-width-value').textContent = px === 0 ? 'No line' : `${px} px${px === LINE_WIDTH.default ? ' (default)' : ''}`;
+};
+
+function renderBarLook() {
+  const { omnibar } = graphics;
+  if (document.activeElement !== $('#gfx-line-width')) $('#gfx-line-width').value = omnibar.lineWidth;
+  showLineWidth(omnibar.lineWidth);
+  // With no line, its color doesn't matter.
+  $('.bar-color[data-key="line"]').dataset.off = String(omnibar.lineWidth === 0);
+  for (const { key, follows } of BAR_COLORS) {
+    const row = $(`.bar-color[data-key="${key}"]`);
+    const input = $('input', row);
+    if (document.activeElement !== input) input.value = barColor(key);
+    $('code', row).textContent = omnibar.colors[key] ? barColor(key) : `${barColor(key)}, ${follows ? 'the theme\'s' : 'the default'}`;
+    $('.theme-color', row).dataset.changed = String(Boolean(omnibar.colors[key]));
+    $('.bar-color-reset', row).hidden = !omnibar.colors[key];
+  }
+  // The separators' color doesn't matter with no separators.
+  $('.bar-color[data-key="separator"]').hidden = omnibar.separator === 'none';
+  for (const radio of $$('#gfx-separators input')) radio.checked = radio.value === omnibar.separator;
+  const look = $('#gfx-separators');
+  look.style.setProperty('--sample-bg', barColor('background'));
+  look.style.setProperty('--sample-sep', barColor('separator'));
+}
+
+buildBarLook();
+
+/* Total icons: a different icon in front of the donation total for each range of totals */
+
+function iconPreview(url) {
+  const box = Object.assign(document.createElement('span'), { className: 'theme-icon-preview' });
+  const img = Object.assign(new Image(), { alt: '' });
+  if (url) img.src = url;
+  box.append(img);
+  box.style.setProperty('--icon-panel', barColor('background'));
+  return box;
+}
+
+function renderTotalIcons() {
+  const list = $('#gfx-total-icons');
+  if (editing(list)) return;
+  const icons = graphics.totalIcons;
+  const rows = [];
+  // Below the lowest amount, the theme's own icon shows.
+  if (!icons.length || icons[0].from > 0) {
+    const li = Object.assign(document.createElement('li'), { className: 'gfx-item gfx-total-icon is-theme' });
+    const about = Object.assign(document.createElement('div'), { className: 'gfx-icon-about' });
+    about.innerHTML = '<strong></strong><span></span>';
+    $('strong', about).textContent = icons.length ? `Below ${money(icons[0].from)}` : 'Any total';
+    $('span', about).innerHTML = 'The theme\'s icon, set in <a href="#settings" data-goto="settings" data-section="set-theme" class="text-link">Broadcast theme</a>';
+    li.append(iconPreview(graphics.theme.icons.total?.url), about);
+    rows.push(li);
+  }
+  icons.forEach((icon, i) => {
+    const next = icons[i + 1];
+    const li = Object.assign(document.createElement('li'), { className: 'gfx-item gfx-total-icon' });
+    li.dataset.id = icon.id;
+    const amount = Object.assign(document.createElement('label'), { className: 'gfx-icon-from' });
+    amount.append('From');
+    const input = Object.assign(document.createElement('input'), { type: 'number', min: 0, step: 'any', value: icon.from, className: 'gfx-amount' });
+    input.setAttribute('aria-label', `${icon.name}: shown from this total`);
+    amount.append(input);
+    const until = Object.assign(document.createElement('span'), { className: 'gfx-icon-until' });
+    until.textContent = next ? `until ${money(next.from)}` : 'and up';
+    const file = Object.assign(document.createElement('input'), { type: 'file', className: 'sr-only', tabIndex: -1, accept: '.png,.jpg,.jpeg,.webp,.gif,.svg' });
+    const replace = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Change image' });
+    replace.dataset.act = 'replace';
+    replace.setAttribute('aria-label', `Change the image for ${icon.name}`);
+    const actions = Object.assign(document.createElement('div'), { className: 'gfx-icon-actions' });
+    actions.append(file, replace, iconButton('remove', `Delete ${icon.name}`, 'danger'));
+    li.append(iconPreview(icon.url), amount, until, actions);
+    rows.push(li);
+  });
+  list.replaceChildren(...rows);
+}
+
+async function saveTotalIcons(icons) {
+  try {
+    await request('graphics:total-icons', { icons });
+  } catch (err) {
+    toast(`Not saved: ${err.message}`, 'error');
+    renderTotalIcons();
+  }
+}
+
+$('#gfx-total-icons').addEventListener('change', async (e) => {
+  const id = e.target.closest('li')?.dataset.id;
+  if (!id) return;
+  if (e.target.type === 'file') {
+    const chosen = e.target.files[0];
+    e.target.value = '';
+    if (!chosen) return;
+    try {
+      await uploadGraphic(`/api/graphics/total-icon/${encodeURIComponent(id)}`, chosen);
+      toast('Icon changed.');
+    } catch (err) {
+      toast(`Icon not changed: ${err.message}`, 'error');
+    }
+    return;
+  }
+  const from = Number(e.target.value);
+  if (e.target.value === '' || !(from >= 0)) {
+    toast('Enter the total this icon starts at: 0 or more.', 'error');
+    renderTotalIcons();
+    return;
+  }
+  saveTotalIcons(graphics.totalIcons.map((icon) => ({ id: icon.id, from: icon.id === id ? from : icon.from })));
+});
+
+$('#gfx-total-icons').addEventListener('click', async (e) => {
+  const button = e.target.closest('button[data-act]');
+  const li = button?.closest('li');
+  if (!li?.dataset.id) return;
+  const icon = graphics.totalIcons.find((i) => i.id === li.dataset.id);
+  if (button.dataset.act === 'replace') {
+    $('input[type=file]', li).click();
+    return;
+  }
+  const confirmed = await confirmAction({ title: `Delete the icon from ${money(icon.from)}?`, body: 'The icon for the range below it takes over its totals.', confirm: 'Delete icon', danger: true });
+  if (confirmed) saveTotalIcons(graphics.totalIcons.filter((i) => i.id !== icon.id).map(({ id, from }) => ({ id, from })));
+});
+
+// Adding an icon: the amount it starts at first, then the image.
+const iconAdd = $('#gfx-icon-add');
+function iconAddError(message) {
+  $('#gfx-icon-error').textContent = message;
+  $('#gfx-icon-error').hidden = !message;
+  iconAdd.elements.from.setAttribute('aria-invalid', String(Boolean(message)));
+  if (message) iconAdd.elements.from.setAttribute('aria-describedby', 'gfx-icon-error');
+  else iconAdd.elements.from.removeAttribute('aria-describedby');
+}
+iconAdd.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { value } = iconAdd.elements.from;
+  const from = Number(value);
+  if (value === '' || !(from >= 0)) {
+    iconAddError('Enter the total this icon starts at, then upload its image.');
+    iconAdd.elements.from.focus();
+    return;
+  }
+  if (graphics.totalIcons.some((i) => i.from === from)) {
+    iconAddError(`An icon already starts at ${money(from)}. Change that one's image, or pick another amount.`);
+    iconAdd.elements.from.focus();
+    return;
+  }
+  iconAddError('');
+  iconAdd.elements.file.click();
+});
+iconAdd.elements.from.addEventListener('input', () => iconAddError(''));
+iconAdd.elements.file.addEventListener('change', async () => {
+  const chosen = iconAdd.elements.file.files[0];
+  iconAdd.elements.file.value = '';
+  if (!chosen) return;
+  const from = Number(iconAdd.elements.from.value);
+  try {
+    await uploadGraphic(`/api/graphics/total-icon?from=${encodeURIComponent(from)}`, chosen);
+    iconAdd.reset();
+    toast(`Icon added from ${money(from)}.`);
+  } catch (err) {
+    iconAddError(err.message);
+  }
+});
+
 /* Donation total and Tiltify */
 
 function renderTiltify() {
@@ -2303,6 +2535,8 @@ function themeUploadRow({ key, label, hint }, kind) {
   return row;
 }
 
+const opacityText = (opacity) => (opacity <= 0 ? 'Fully see-through' : `${Math.round(opacity * 100)}% solid`);
+
 const themeValue = (theme) => (theme.saved ? `saved:${theme.saved}` : `built-in:${theme.preset}`);
 
 function renderThemeSettings() {
@@ -2341,7 +2575,7 @@ function renderThemeSettings() {
     }
   }
   if (document.activeElement !== $('#theme-opacity')) $('#theme-opacity').value = theme.panelOpacity;
-  $('#theme-opacity-value').textContent = `${Math.round(theme.panelOpacity * 100)}% solid`;
+  $('#theme-opacity-value').textContent = opacityText(theme.panelOpacity);
   for (const { key } of FONT_ROLES) {
     const row = $(`.theme-font[data-kind="font"][data-role="${key}"]`);
     const font = theme.fonts[key];
@@ -2364,7 +2598,7 @@ function renderThemeSettings() {
 }
 
 $('#theme-opacity').addEventListener('input', () => {
-  $('#theme-opacity-value').textContent = `${Math.round($('#theme-opacity').value * 100)}% solid`;
+  $('#theme-opacity-value').textContent = opacityText(Number($('#theme-opacity').value));
   saveThemeSoon();
 });
 

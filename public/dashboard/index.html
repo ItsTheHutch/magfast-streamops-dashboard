@@ -353,6 +353,33 @@
           </form>
         </section>
 
+        <section class="setting-card" aria-labelledby="gfx-look-title">
+          <header class="card-head">
+            <h2 id="gfx-look-title">Bar look</h2>
+            <p>The Omnibar's colors and the separators between its logos, ticker and total. Until you pick one, the background and separators follow the broadcast theme, and the top line is black.</p>
+          </header>
+          <div class="bar-colors" id="gfx-bar-colors"></div>
+          <p class="gfx-note">How see-through the background is comes from <a href="#settings" data-goto="settings" data-section="set-theme" class="text-link">Panel see-through</a> in the broadcast theme.</p>
+          <fieldset class="sep-choices">
+            <legend>Separators</legend>
+            <div class="sep-grid" id="gfx-separators"></div>
+          </fieldset>
+        </section>
+
+        <section class="setting-card" aria-labelledby="gfx-icons-title">
+          <header class="card-head">
+            <h2 id="gfx-icons-title">Total icons</h2>
+            <p>Change the icon in front of the donation total as the total grows. Each icon shows from its amount until the next one's, and swaps in with a pixel effect. To see it, show a test amount.</p>
+          </header>
+          <ul class="gfx-list" id="gfx-total-icons" aria-label="Icons for the donation total, lowest amount first"></ul>
+          <form class="gfx-add gfx-icon-add" id="gfx-icon-add" autocomplete="off" novalidate>
+            <label>From<input name="from" type="number" min="0" step="any" inputmode="decimal" placeholder="5000" required></label>
+            <input type="file" name="file" class="sr-only" tabindex="-1" accept=".png,.jpg,.jpeg,.webp,.gif,.svg">
+            <button type="submit" class="btn">Upload icon</button>
+          </form>
+          <p class="field-error" id="gfx-icon-error" hidden></p>
+        </section>
+
         <section class="setting-card" aria-labelledby="gfx-logos-title">
           <header class="card-head">
             <h2 id="gfx-logos-title">Logos</h2>
@@ -514,7 +541,7 @@
           <fieldset class="theme-colors">
             <legend>Colors</legend>
             <div class="theme-color-grid" id="theme-colors"></div>
-            <label class="theme-opacity">Panel see-through<input type="range" id="theme-opacity" min="0.4" max="1" step="0.01"><output id="theme-opacity-value"></output></label>
+            <label class="theme-opacity">Panel see-through<input type="range" id="theme-opacity" min="0" max="1" step="0.01"><output id="theme-opacity-value"></output></label>
           </fieldset>
           <fieldset class="theme-fonts">
             <legend>Fonts</legend>

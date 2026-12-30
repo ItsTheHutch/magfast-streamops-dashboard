@@ -1,5 +1,6 @@
 // Broadcast graphics settings: the theme (a preset from themes/, with colors, fonts and icons
-// changed in Settings) and the Omnibar (ticker messages, logos, milestones). Kept in
+// changed in Settings) and the Omnibar (ticker messages, logos, milestones, colors and the
+// donation total's icons for each range of totals). Kept in
 // data/graphics.json, with uploaded logos, fonts and icons in data/graphics/.
 
 import fs from 'node:fs';
@@ -15,7 +16,9 @@ import {
   ICON_ROLES,
   MAX_LOGOS,
   MAX_SAVED_THEMES,
+  MAX_TOTAL_ICONS,
   crossedMilestones,
+  formatMoney,
   normalizeOmnibar,
   normalizeThemeChoice,
 } from '../public/shared/graphics.js';
@@ -92,6 +95,12 @@ function checkRole(kind, role) {
   if (!ASSETS[kind]?.roles.some((r) => r.key === role)) throw new Error(`There's no ${kind === 'icons' ? 'icon' : 'font'} of that kind.`);
 }
 
+// A donation amount: dollars and cents, never below zero.
+const cleanAmount = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(Math.min(1e9, Math.max(0, n)) * 100) / 100 : 0;
+};
+
 export function createGraphics({ dataDir, themesDir }) {
   const file = path.join(dataDir, 'graphics.json');
   const uploadsDir = path.join(dataDir, 'graphics');
@@ -104,6 +113,15 @@ export function createGraphics({ dataDir, themesDir }) {
   let uploads = readAssets(stored);
   let logos = (Array.isArray(stored.logos) ? stored.logos : []).map((l) => normalizeUpload(l, IMAGE_TYPES)).filter((l) => l?.id);
   let omnibar = normalizeOmnibar(stored.omnibar);
+  // Icons for the donation total, each shown from its amount up to the next one's:
+  // { id, name, ext, version, from }, lowest first.
+  let totalIcons = (Array.isArray(stored.totalIcons) ? stored.totalIcons : [])
+    .map((icon) => {
+      const upload = normalizeUpload(icon, IMAGE_TYPES);
+      return upload?.id ? { ...upload, from: cleanAmount(icon.from) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.from - b.from);
   // Themes saved from Settings: { id, name, preset, colors, panelOpacity, fonts, icons }. Their
   // fonts and icons are copies, kept in data/graphics/themes/<id>/.
   let savedThemes = (Array.isArray(stored.savedThemes) ? stored.savedThemes : [])
@@ -117,7 +135,7 @@ export function createGraphics({ dataDir, themesDir }) {
     }))
     .filter((t) => t.id && t.name && presets.has(t.preset));
 
-  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, savedThemes });
+  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, totalIcons, savedThemes });
   const savedTheme = () => savedThemes.find((t) => t.id === theme.saved) ?? null;
   const preset = () => presets.get(savedTheme()?.preset ?? theme.preset) ?? presets.get(firstPreset()) ?? null;
   const activeFile = (kind, role, ext) => path.join(uploadsDir, `${ASSETS[kind].prefix}-${role}.${ext}`);
@@ -202,6 +220,19 @@ export function createGraphics({ dataDir, themesDir }) {
     return name;
   }
   const logoFile = (logo) => path.join(uploadsDir, `logo-${logo.id}.${logo.ext}`);
+  const totalIconFile = (icon) => path.join(uploadsDir, `total-${icon.id}.${icon.ext}`);
+  const findTotalIcon = (id) => {
+    const icon = totalIcons.find((i) => i.id === id);
+    if (!icon) throw new Error('That icon was deleted.');
+    return icon;
+  };
+  function checkStartsUnique(list) {
+    const seen = new Set();
+    for (const icon of list) {
+      if (seen.has(icon.from)) throw new Error(`Two icons start at ${formatMoney(icon.from)}. Give each its own amount.`);
+      seen.add(icon.from);
+    }
+  }
 
   function writeUpload(target, bytes) {
     fs.mkdirSync(uploadsDir, { recursive: true });
@@ -255,6 +286,7 @@ export function createGraphics({ dataDir, themesDir }) {
             : { uploaded: false, url: p?.icons[key] ?? null }])),
         },
         logos: logos.map((l) => ({ id: l.id, name: l.name, url: `/graphics-assets/logo/${l.id}?v=${l.version}` })),
+        totalIcons: totalIcons.map((i) => ({ id: i.id, name: i.name, from: i.from, url: `/graphics-assets/total/${i.id}?v=${i.version}` })),
         omnibar,
       };
     },
@@ -358,6 +390,43 @@ export function createGraphics({ dataDir, themesDir }) {
       return logo ? { path: logoFile(logo), contentType: IMAGE_TYPES[logo.ext].contentType } : null;
     },
 
+    // A new icon for the donation total, shown once the total reaches `from`.
+    addTotalIcon(fileName, bytes, from) {
+      if (totalIcons.length >= MAX_TOTAL_ICONS) throw new Error(`There can be up to ${MAX_TOTAL_ICONS} icons for the total.`);
+      const icon = { id: randomUUID(), name: path.basename(fileName).replace(/\.[^.]+$/, ''), ext: '', version: Date.now(), from: cleanAmount(from) };
+      checkStartsUnique([...totalIcons, icon]);
+      icon.ext = checkImageUpload(fileName, bytes);
+      writeUpload(totalIconFile(icon), bytes);
+      totalIcons = [...totalIcons, icon].sort((a, b) => a.from - b.from);
+      persist();
+      return icon;
+    },
+
+    // A different image for one of the total's icons, keeping its amount.
+    replaceTotalIcon(id, fileName, bytes) {
+      const icon = findTotalIcon(id);
+      const ext = checkImageUpload(fileName, bytes);
+      fs.rmSync(totalIconFile(icon), { force: true });
+      Object.assign(icon, { name: path.basename(fileName).replace(/\.[^.]+$/, ''), ext, version: Date.now() });
+      writeUpload(totalIconFile(icon), bytes);
+      persist();
+      return icon;
+    },
+
+    // The total's icons with new starting amounts ([{ id, from }]). Icons left out are deleted.
+    setTotalIcons(list) {
+      const wanted = (Array.isArray(list) ? list : []).map((item) => ({ ...findTotalIcon(String(item?.id)), from: cleanAmount(item?.from) }));
+      checkStartsUnique(wanted);
+      for (const icon of totalIcons.filter((i) => !wanted.some((w) => w.id === i.id))) fs.rmSync(totalIconFile(icon), { force: true });
+      totalIcons = wanted.sort((a, b) => a.from - b.from);
+      persist();
+    },
+
+    totalIconAsset(id) {
+      const icon = totalIcons.find((i) => i.id === id);
+      return icon ? { path: totalIconFile(icon), contentType: IMAGE_TYPES[icon.ext].contentType } : null;
+    },
+
     // Saves the Omnibar settings. New milestones the total has already passed count as reached, so
     // adding last year's total mid-marathon doesn't celebrate it straight away.
     saveOmnibar(raw, total = null) {
@@ -399,6 +468,7 @@ export function createGraphics({ dataDir, themesDir }) {
       theme = normalizeThemeChoice({});
       uploads = readAssets({});
       logos = [];
+      totalIcons = [];
       omnibar = normalizeOmnibar({});
       savedThemes = [];
       fs.rmSync(uploadsDir, { recursive: true, force: true });

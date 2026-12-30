@@ -40,51 +40,8 @@
 
 /* ---------- Omnibar ---------- */
 
-/* A double gold rule along the top, and a faint warm light under it. */
-.omnibar {
-  background:
-    linear-gradient(180deg, rgba(var(--g-frame-rgb), .16), rgba(var(--g-frame-rgb), 0) 34%),
-    rgba(var(--g-panel-rgb), var(--g-panel-opacity));
-  border-top: 3px solid var(--g-frame);
-  box-shadow: 0 -1px 0 rgba(0, 0, 0, .55);
-}
-.omnibar::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: rgba(var(--g-frame-rgb), .5);
-}
-
-/* Gold dividers with a diamond at their middle, between the logos, ticker and total. */
-.ob-logos::before,
-.ob-total::before {
-  content: "";
-  position: absolute;
-  top: 14px;
-  bottom: 14px;
-  width: 1px;
-  background: linear-gradient(180deg, rgba(var(--g-frame-rgb), 0), var(--g-frame) 30%, var(--g-frame) 70%, rgba(var(--g-frame-rgb), 0));
-}
-.ob-logos::after,
-.ob-total::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 9px;
-  height: 9px;
-  margin-top: -5px;
-  background: var(--g-frame);
-  box-shadow: 0 0 0 2px rgba(var(--g-panel-rgb), 1), 0 0 10px rgba(var(--g-accent-rgb), .6);
-  transform: rotate(45deg);
-}
-.ob-logos::before { right: 0; }
-.ob-logos::after { right: -4px; }
-.ob-total { position: relative; }
-.ob-total::before { left: 0; }
-.ob-total::after { left: -4px; }
+/* The top line and the diamond separators come from omnibar.css, in the colors picked on the
+   Graphics tab or the defaults (a black line, and separators in the frame gold). */
 
 .ob-label { text-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 0 14px rgba(var(--g-accent-rgb), .35); }
 .ob-text { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }

@@ -15,7 +15,7 @@
 </head>
 <body>
   <div class="stage">
-    <footer class="omnibar">
+    <footer class="omnibar" id="omnibar" data-separator="diamond">
       <div class="ob-logos" id="logos"></div>
       <div class="ob-ticker" id="ticker" data-kind="">
         <div class="ob-ticker-main">
@@ -38,7 +38,7 @@
         </section>
       </div>
       <div class="ob-total" id="total">
-        <img class="ob-total-icon" id="total-icon" alt="">
+        <span class="ob-total-icon" id="total-icon-box" data-none><img id="total-icon" alt=""><canvas id="total-pixels"></canvas></span>
         <div class="ob-total-text">
           <span class="ob-amount" id="amount"></span>
           <span class="ob-total-label" id="total-label"></span>

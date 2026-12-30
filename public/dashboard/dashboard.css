@@ -930,6 +930,78 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .theme-icon-preview img { width: 40px; height: 40px; object-fit: contain; }
 .theme-icon-preview img:not([src]) { display: none; }
 
+/* ---------- Graphics tab: bar look and total icons ---------- */
+
+.bar-colors { display: grid; gap: 10px; }
+.bar-color { display: flex; align-items: center; gap: 10px; }
+.bar-color[hidden] { display: none; }
+.bar-color .theme-color { flex: 1; min-width: 0; }
+.bar-color-reset { flex: none; }
+.bar-color[data-off="true"] { opacity: .55; }
+.bar-line-width { margin: 0 0 4px; padding: 0 4px; }
+.gfx-note { margin: 12px 0 0; font-size: .9rem; color: var(--muted); }
+.sep-choices { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.sep-choices legend { float: left; width: 100%; margin-bottom: 10px; font-weight: 600; color: var(--text); }
+.sep-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; clear: both; }
+.sep-choice {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 8px 12px;
+  font-size: .9rem;
+  color: var(--text);
+  text-align: center;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.sep-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.sep-choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sep-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A slice of the bar around a separator, in the bar's own colors. */
+.sep-sample {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 120px;
+  height: 40px;
+  background: var(--sample-bg, #0a0f1f);
+  border-radius: 4px;
+}
+.sep-sample i { position: absolute; top: 8px; bottom: 8px; left: 50%; width: 1px; }
+.sep-sample[data-sep="diamond"] i { background: linear-gradient(180deg, transparent, var(--sample-sep) 30%, var(--sample-sep) 70%, transparent); }
+.sep-sample[data-sep="diamond"] i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  background: var(--sample-sep);
+  box-shadow: 0 0 0 2px var(--sample-bg, #0a0f1f);
+  transform: rotate(45deg);
+}
+.sep-sample[data-sep="line"] i { top: 10px; bottom: 10px; width: 2px; margin-left: -1px; background: var(--sample-sep); border-radius: 1px; }
+.sep-sample[data-sep="none"] i { display: none; }
+
+.gfx-total-icon { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; }
+.gfx-total-icon.is-theme { grid-template-columns: auto minmax(0, 1fr); }
+.gfx-total-icon .theme-icon-preview { width: 48px; height: 48px; }
+.gfx-total-icon .theme-icon-preview img { width: 34px; height: 34px; }
+.gfx-icon-about { display: flex; flex-direction: column; min-width: 0; }
+.gfx-icon-about span { font-size: .9rem; color: var(--muted); }
+.gfx-icon-from { flex-direction: row; align-items: center; gap: 8px; margin: 0; color: var(--text); }
+.gfx-icon-from input { width: 120px; }
+.gfx-icon-until { font-size: .9rem; color: var(--muted); white-space: nowrap; }
+.gfx-icon-actions { display: flex; gap: 6px; }
+.gfx-icon-actions .btn:not(.icon-btn) { min-height: 34px; padding: 0 12px; font-size: .95rem; }
+.gfx-icon-add label:first-child { width: 160px; flex: none; }
+#gfx-icon-error { margin-top: 8px; }
+
 /* ---------- Dashboard tab: Twitch ---------- */
 
 /* Twitch purple, deeper and bluer than the lavender used for Host/Interstitial. */
@@ -1798,6 +1870,10 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
   .horaro-source, .horaro-rules { grid-template-columns: minmax(0, 1fr); }
   .gfx-add { flex-wrap: wrap; }
   .gfx-add .grow, .gfx-milestone-add label:first-child { flex: 1 1 100%; width: auto; }
+  .gfx-total-icon { grid-template-columns: auto minmax(0, 1fr); }
+  .gfx-icon-until { grid-column: 2; }
+  .gfx-icon-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .sep-grid { grid-template-columns: minmax(0, 1fr); }
   .setting-card { padding: 18px 16px 20px; }
   .macro-row { grid-template-columns: minmax(0, 1fr); }
   .twitch-form, .twitch-creds { grid-template-columns: minmax(0, 1fr); }

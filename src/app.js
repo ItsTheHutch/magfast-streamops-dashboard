@@ -217,6 +217,8 @@ export function createApp(config) {
   ];
   app.put('/api/graphics/logo', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ logo: graphics.addLogo(name, bytes) })));
   app.put('/api/graphics/font/:role', ...upload(MAX_FONT_BYTES, (req, name, bytes) => ({ font: graphics.setFont(req.params.role, name, bytes) })));
+  app.put('/api/graphics/total-icon', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.addTotalIcon(name, bytes, req.query.from) })));
+  app.put('/api/graphics/total-icon/:id', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.replaceTotalIcon(req.params.id, name, bytes) })));
   app.put('/api/graphics/icon/:role', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.setIcon(req.params.role, name, bytes) })));
   // Go back to the theme's own font or icon.
   const revert = (fn) => (req, res) => {
@@ -243,6 +245,7 @@ export function createApp(config) {
   };
   app.get('/graphics-assets/logo/:id', (req, res) => sendAsset(res, graphics.logoAsset(req.params.id)));
   app.get('/graphics-assets/font/:role', (req, res) => sendAsset(res, graphics.fontAsset(req.params.role)));
+  app.get('/graphics-assets/total/:id', (req, res) => sendAsset(res, graphics.totalIconAsset(req.params.id)));
   app.get('/graphics-assets/icon/:role', (req, res) => sendAsset(res, graphics.iconAsset(req.params.role)));
 
   // Twitch sign-in: Settings links to /auth/twitch/start, which sends the operator to Twitch; Twitch
@@ -375,6 +378,13 @@ export function createApp(config) {
 
     handle(socket, 'graphics:omnibar', (payload) => {
       graphics.saveOmnibar(payload, tiltify.total()?.value ?? null);
+      io.emit('graphics', graphicsMessage());
+      return {};
+    });
+
+    // The donation total's icons with new starting amounts; any left out are deleted.
+    handle(socket, 'graphics:total-icons', (payload) => {
+      graphics.setTotalIcons(payload?.icons);
       io.emit('graphics', graphicsMessage());
       return {};
     });
