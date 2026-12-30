@@ -141,7 +141,7 @@ How it works:
 - **Total icons:** a different icon in front of the donation total for each range of totals, such as a green rupee to start, blue from $1,000 and red from $5,000. Each icon shows from its amount until the next one's; below the lowest, the theme's own icon shows. When the total passes into a new range, even partway through counting up, the old icon breaks up into pixels and the new one resolves out of them. Amounts can be changed and images replaced at any time; a test amount is the easiest way to see each one. Kept in `data/graphics/`.
 - **Test amount:** shows an amount you type on every Omnibar, OBS included, in place of the real total, to see how it looks. The card says so while it's on, with **Back to the real total**. It isn't saved (a restart goes back to the real total), and milestones aren't passed or celebrated for it.
 - **Ticker:** your messages, upcoming runs (Next Segment and Future runs) and Tiltify incentives and bid wars take turns, each written out like in-game dialogue. Messages can be turned off, edited and reordered; changes show on stream as soon as you leave a field.
-- **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration in the middle of the bar, where the ticker is; the ticker carries on afterwards. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
+- **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration in the middle of the bar, where the ticker is; the ticker carries on afterwards. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live. **Celebration title** is the line above its message and amount ("MILESTONE ACHIEVED" by default, or empty for none).
 - **Logos:** shown one at a time, in the order set here. PNG, JPG, WebP, GIF or SVG, up to 5 MB, kept in `data/graphics/`.
 
 **Graphics tab: broadcast theme.** The look of the stream's graphics. The dashboard keeps its own look.
@@ -242,7 +242,7 @@ Each year's look is a theme: a folder in `themes/`, picked on the Graphics tab's
 
 | File | What it's for |
 |---|---|
-| `theme.json` | The theme's name and event, its default colors and panel see-through, its font names (`display` for headings, `body` for text), the ticker's labels (`message`, `next`, `later`, `incentive`, `poll`) and the celebration title (`celebrate`), and its icons (`total` next to the donation total, `celebrate` for milestones) |
+| `theme.json` | The theme's name and event, its default colors and panel see-through, its font names (`display` for headings, `body` for text), the ticker's labels (`message`, `next`, `later`, `incentive`, `poll`), and its icons (`total` next to the donation total, `celebrate` for milestones) |
 | `theme.css` | The theme's own styling on top of each graphic's layout, and `@font-face` rules for its fonts |
 | `fonts/`, images | Files `theme.css` and `theme.json` refer to |
 

@@ -61,6 +61,11 @@ test('Omnibar settings are cleaned up', () => {
   assert.equal(o.logoSeconds, 120);
   assert.equal(o.scrollSpeed, 60);
   assert.equal(normalizeOmnibar({}).scrollSpeed, 170);
+  // The celebration's title: editable, can be emptied, and kept short.
+  assert.equal(normalizeOmnibar({}).celebrateTitle, 'MILESTONE ACHIEVED');
+  assert.equal(normalizeOmnibar({ celebrateTitle: '  We did it!  ' }).celebrateTitle, 'We did it!');
+  assert.equal(normalizeOmnibar({ celebrateTitle: '' }).celebrateTitle, '');
+  assert.equal(normalizeOmnibar({ celebrateTitle: 'x'.repeat(200) }).celebrateTitle.length, 80);
   assert.deepEqual(o.milestones.map((m) => [m.id, m.amount]), [['m1', 15000.56], ['m2', 20000]]);
   assert.equal(formatMoney(18250.99), '$18,250');
   assert.equal(formatMoney(18250.5, 'USD', { cents: true }), '$18,250.50');

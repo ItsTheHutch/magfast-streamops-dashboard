@@ -383,7 +383,7 @@ async function playCelebrations() {
   const box = $('celebration');
   while (queue.length) {
     const { amount, currency, message } = queue.shift();
-    $('celebrate-title').textContent = theme?.labels.celebrate ?? 'Milestone reached!';
+    $('celebrate-title').textContent = omnibar?.celebrateTitle ?? '';
     const icon = $('celebrate-icon');
     if (theme?.icons.celebrate?.url) icon.src = theme.icons.celebrate.url;
     else icon.removeAttribute('src');

@@ -32,7 +32,6 @@ export const DEFAULT_LABELS = {
   later: 'Coming up',
   incentive: 'Incentive',
   poll: 'Bid war',
-  celebrate: 'Milestone reached!',
 };
 
 // The Omnibar's own colors: one picked on the Graphics tab, or (null) the theme's color it
@@ -97,6 +96,7 @@ export function defaultOmnibar() {
     scrollSpeed: SCROLL_SPEED.default,
     logoSeconds: 15,
     totalLabel: 'raised for Child\'s Play',
+    celebrateTitle: 'MILESTONE ACHIEVED', // shown above a milestone's message and amount when it's celebrated
     milestones: [],
     colors: { background: null, line: null, separator: null },
     lineWidth: LINE_WIDTH.default,
@@ -130,6 +130,7 @@ export function normalizeOmnibar(raw) {
     scrollSpeed: Math.round(clampNumber(r.scrollSpeed, SCROLL_SPEED.min, SCROLL_SPEED.max, d.scrollSpeed)),
     logoSeconds: Math.round(clampNumber(r.logoSeconds, 4, 120, d.logoSeconds)),
     totalLabel: r.totalLabel === undefined ? d.totalLabel : cleanText(r.totalLabel, 80),
+    celebrateTitle: r.celebrateTitle === undefined ? d.celebrateTitle : cleanText(r.celebrateTitle, 80),
     milestones,
     colors: Object.fromEntries(BAR_COLORS.map(({ key }) => [key, isHexColor(r.colors?.[key]) ? r.colors[key].toLowerCase() : null])),
     lineWidth: Math.round(clampNumber(r.lineWidth, LINE_WIDTH.min, LINE_WIDTH.max, d.lineWidth)),

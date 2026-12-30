@@ -269,6 +269,7 @@
   white-space: nowrap;
   color: var(--g-accent);
 }
+.ob-cel-title:empty { display: none; }
 .ob-cel-line { display: flex; align-items: baseline; gap: 16px; min-width: 0; }
 .ob-cel-line .ob-text { font-size: 28px; line-height: 40px; }
 .ob-cel-amount {

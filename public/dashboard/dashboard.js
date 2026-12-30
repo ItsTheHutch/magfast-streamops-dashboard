@@ -1932,6 +1932,7 @@ function renderGraphics() {
   if (!graphics) return;
   const { omnibar } = graphics;
   if (document.activeElement !== $('#gfx-total-label')) $('#gfx-total-label').value = omnibar.totalLabel;
+  if (document.activeElement !== $('#gfx-celebrate-title')) $('#gfx-celebrate-title').value = omnibar.celebrateTitle;
   $('#gfx-show-upcoming').checked = omnibar.showUpcoming;
   $('#gfx-show-incentives').checked = omnibar.showIncentives;
   if (document.activeElement !== $('#gfx-item-seconds')) $('#gfx-item-seconds').value = omnibar.itemSeconds;
@@ -2003,6 +2004,7 @@ $('#gfx-show-incentives').addEventListener('change', (e) => saveOmnibar({ showIn
 $('#gfx-item-seconds').addEventListener('change', (e) => saveOmnibar({ itemSeconds: Number(e.target.value) }));
 $('#gfx-logo-seconds').addEventListener('change', (e) => saveOmnibar({ logoSeconds: Number(e.target.value) }));
 $('#gfx-total-label').addEventListener('change', (e) => saveOmnibar({ totalLabel: e.target.value }));
+$('#gfx-celebrate-title').addEventListener('change', (e) => saveOmnibar({ celebrateTitle: e.target.value }));
 
 // Scroll speed: saved as the slider moves (a moment after it stops), so the preview shows it.
 Object.assign($('#gfx-scroll-speed'), { min: SCROLL_SPEED.min, max: SCROLL_SPEED.max });

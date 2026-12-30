@@ -867,6 +867,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .gfx-add label { margin-bottom: 0; }
 .gfx-add .grow { flex: 1; min-width: 0; }
 .gfx-milestone-add label:first-child { width: 130px; flex: none; }
+.gfx-cel-title { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .gfx-options { display: grid; gap: 4px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .gfx-options .check-row, .gfx-options .interval { margin-bottom: 8px; }
 
