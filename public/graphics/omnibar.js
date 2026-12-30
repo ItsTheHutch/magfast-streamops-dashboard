@@ -352,9 +352,12 @@ function renderTotal(total) {
 
 /* ---------- Milestone celebrations ---------- */
 
-// A celebration takes over the ticker's space: the ticker steps aside, the light sweeps through,
-// the icon pops up and the message is written out. The ticker carries on afterwards.
-const CELEBRATION_MS = 9000;
+// A celebration takes over the ticker's space: the ticker steps aside, a glow comes up, and the
+// badge (icon and title) rises into the middle. After a moment it slides left as the
+// milestone's message and amount slide out to the right. The ticker carries on afterwards.
+const CELEBRATION_MS = 9000; // at the least, from start to finish
+const CEL_HOLD_MS = 3100;    // the badge rising (1.1 s) and holding alone in the middle for 2 s
+const CEL_SPLIT_MS = 800;    // matches the transitions in omnibar.css
 const queue = [];
 
 function celebrate(celebration) {
@@ -376,6 +379,24 @@ function scatterSparkles() {
   }));
 }
 
+// The room the amount and message take, beside the badge and rule: all they need, or what's left
+// of the space. Measured again if the space changes size (the total gaining a digit).
+function fitCelebration() {
+  const box = $('celebration');
+  const words = $('celebrate-message');
+  const amount = $('celebrate-amount');
+  const badge = document.querySelector('.ob-cel-badge');
+  const reveal = document.querySelector('.ob-cel-reveal');
+  const style = getComputedStyle(box);
+  const space = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const beside = reveal.offsetLeft - badge.offsetLeft; // the badge, the rule and its gaps
+  const width = Math.max(0, Math.min(Math.max(amount.offsetWidth, words.offsetWidth), space - beside));
+  $('celebrate-info').style.width = `${width}px`;
+  box.style.setProperty('--reveal', `${width}px`);
+  return words.offsetWidth > width + 0.5; // too long: the message crawls under the amount
+}
+new ResizeObserver(() => { if (!$('celebration').hidden) fitCelebration(); }).observe($('celebration'));
+
 async function playCelebrations() {
   celebrating = true;
   clearTimeout(tickerTimer);
@@ -387,22 +408,39 @@ async function playCelebrations() {
     const icon = $('celebrate-icon');
     if (theme?.icons.celebrate?.url) icon.src = theme.icons.celebrate.url;
     else icon.removeAttribute('src');
-    const money = $('celebrate-amount');
-    money.textContent = formatMoney(amount, currency);
-    delete money.dataset.shown;
+    $('celebrate-amount').textContent = formatMoney(amount, currency);
     const words = $('celebrate-message');
-    words.replaceChildren();
+    words.slide?.cancel();
+    words.slide = null;
+    words.style.transform = '';
+    words.parentElement.dataset.slid = 'false';
+    words.line = { crawling: false };
+    words.textContent = message || '';
+    $('celebrate-info').toggleAttribute('data-no-message', !message);
     scatterSparkles();
 
+    const started = performance.now();
     ticker.dataset.celebrating = '';
     box.hidden = false;
+    const tooLong = fitCelebration();
     box.dataset.state = 'in';
-    await wait(900);
-    typeOut(words, message || '', () => { money.dataset.shown = ''; });
-    await wait(CELEBRATION_MS - 900);
+    await wait(CEL_HOLD_MS);
+    box.dataset.split = '';
+    await wait(CEL_SPLIT_MS);
+    // A message too long for the space crawls to its end, like a ticker line, after a moment to read
+    // its start, and stays up a moment at the end.
+    if (tooLong) {
+      await wait(1200);
+      words.line.crawling = true;
+      crawl(words);
+      await words.slide?.finished.catch(() => {});
+      await wait(HOLD_MS);
+    }
+    await wait(Math.max(0, CELEBRATION_MS - (performance.now() - started)));
     box.dataset.state = 'out';
     await wait(600);
     box.hidden = true;
+    delete box.dataset.split;
     delete ticker.dataset.celebrating;
   }
   celebrating = false;

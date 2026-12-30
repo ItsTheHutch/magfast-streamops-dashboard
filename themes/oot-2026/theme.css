@@ -53,5 +53,5 @@
 /* ---------- Milestone celebration: holding up a heart container ---------- */
 
 .ob-cel-title { text-shadow: 0 0 16px rgba(var(--g-accent-rgb), .6), 0 2px 0 rgba(0, 0, 0, .5); }
-.ob-cel-line .ob-text { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.ob-cel-info .ob-text { text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .ob-cel-amount { text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
