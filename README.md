@@ -11,7 +11,7 @@ What it does (✅ done, 🚧 planned):
 - ✅ The timer as an OBS Browser source
 - ✅ Import the run order from Horaro, show it on Schedule, and fill Edit Segment from it
 - ✅ Omnibar browser source: rotating logos, an info ticker, the Tiltify donation total and milestone celebrations
-- ✅ Broadcast themes: each year's look as a theme, with colors, fonts and icons changeable in Settings
+- ✅ Broadcast themes: each year's look as a theme, with colors, fonts and icons changeable on the Graphics tab
 - 🚧 Scene graphics: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Coming up next, Child's Play Info
 - ✅ Update the Twitch stream title and category from the Dashboard
 
@@ -130,7 +130,9 @@ How it works:
 - **What's stored:** the secret and sign-in tokens stay on the server in `data/twitch.json`. They're never sent to the browser, and are renewed automatically when they expire.
 - **Settings:** the title template uses `{name}`, `{category}`, `{estimate}` and `{performers}` (`{@performers}` works too, and capitalization doesn't matter). `{performers}` becomes `@BlazeBops & @kirara`, using each performer's social handle, or their name if they have no handle or it's a website. Settings shows a preview of the title for the current Live Segment, and won't save a template with an unrecognized placeholder. **Disconnect** signs the account out and keeps the Client ID and Secret.
 
-**Graphics tab.** Everything on the stream's broadcast graphics, with a live preview.
+**Graphics tab.** Everything on the stream's broadcast graphics. A list on the left picks the page: **Omnibar** and **Up Next** (nothing to set up yet), then **Broadcast theme** and **Timer font**. The page is part of the address, like `#graphics/theme`, so a reload or bookmark opens it. On a narrow window the list becomes a row above the page.
+
+**Graphics tab: Omnibar.** The bar's content and look. A live preview of the bar stays at the top as you scroll, so each change shows as you make it. What changes during the show comes first (donation total, ticker, milestones), then what's set up once (bar look, total icons, logos, and the address to add to OBS).
 
 - **Omnibar:** the bar along the bottom of every scene. In OBS, add a **Browser** source of 1920×1080 covering the whole canvas, above everything else, with the address shown (`http://localhost:3000/graphics/omnibar`). Put it in each scene with **Paste (Reference)** so the ticker and logos keep running through scene changes. If scrolling looks choppy in OBS, check the source's frame rate matches the canvas (60 fps).
 - **Long ticker lines:** a line too long for the bar is typed until it reaches the edge, then crawls left smoothly. **Scroll speed** on the Ticker card sets how fast (170 pixels a second by default; changes apply straight away, even to a line already moving). The item stays up until the whole line has been shown, even past its usual time.
@@ -142,6 +144,21 @@ How it works:
 - **Milestones:** amounts like previous marathon totals. When the total passes one, every Omnibar plays a celebration in the middle of the bar, where the ticker is; the ticker carries on afterwards. Each celebrates once; one added below the current total counts as already passed. **Preview** plays it in the dashboard's preview only, and **Play on stream** (after asking) plays it live.
 - **Logos:** shown one at a time, in the order set here. PNG, JPG, WebP, GIF or SVG, up to 5 MB, kept in `data/graphics/`.
 
+**Graphics tab: broadcast theme.** The look of the stream's graphics. The dashboard keeps its own look.
+
+- **Changing it:** colors (panel, frame, text, accent, donation total and sparkle) and how see-through the panels are apply on stream as you change them. Fonts for headings and text can be uploaded (`.woff2`, `.woff`, `.ttf` or `.otf`, up to 10 MB), and so can icons: the one next to the donation total, and the one in milestone celebrations (PNG, SVG, WebP, GIF or JPG, up to 5 MB). Anything changed from the theme's own is marked in amber, and **Undo changes** puts it all back.
+- **Built-in themes** (from `themes/`) never change. **Save as new theme** keeps the colors, see-through, fonts and icons you have under a new name, with copies of any uploaded files, and switches to it.
+- **Saved themes** can be changed and then saved again with **Save changes to…**, or deleted (the graphics go back to the built-in theme they were based on). They're kept in `data/graphics.json`, with their fonts and icons in `data/graphics/themes/`.
+- **Switching themes** asks first when there are unsaved changes, since they'd be lost.
+
+**Graphics tab: timer font.** Upload a `.woff2`, `.woff`, `.ttf` or `.otf` file of up to 10 MB to use for the timer. The file is kept in `data/fonts/`. **Use default font** switches back.
+
+**Graphics tab: timer for OBS.** The Timer font page also shows the timer page's address with a **Copy** button. In OBS, add a **Browser** source with that address, for example `http://localhost:3000/overlay/timer.html` on the OBS PC.
+
+- **What it shows:** just the clock, on a transparent background, in the timer font. It fills whatever size you give the source and stays in step with the Dashboard.
+- **Changing its look:** use the Browser source's **Custom CSS**, for example `.clock { color: gold; text-align: left; }`.
+- **Status:** the page's `body` has `data-status="stopped|running|paused|finished"`, so you can style each state.
+
 **Settings tab: Tiltify.**
 
 1. In Tiltify's [developer hub](https://app.tiltify.com/developers), create an application. Its Redirect URI isn't used, so set it to `http://localhost`.
@@ -151,21 +168,6 @@ How it works:
 - **What's read:** the campaign's total and its active incentives (targets) and bid wars (polls), through Tiltify's public API.
 - **What's stored:** the settings and last total are in `data/tiltify.json`. The secret and access token are never sent to the browser.
 - **Restarts:** the last total is kept, so a milestone passed while the app was closed still celebrates when it's back.
-
-**Settings tab: broadcast theme.** The look of the stream's graphics. The dashboard keeps its own look.
-
-- **Changing it:** colors (panel, frame, text, accent, donation total and sparkle) and how see-through the panels are apply on stream as you change them. Fonts for headings and text can be uploaded (`.woff2`, `.woff`, `.ttf` or `.otf`, up to 10 MB), and so can icons: the one next to the donation total, and the one in milestone celebrations (PNG, SVG, WebP, GIF or JPG, up to 5 MB). Anything changed from the theme's own is marked in amber, and **Undo changes** puts it all back.
-- **Built-in themes** (from `themes/`) never change. **Save as new theme** keeps the colors, see-through, fonts and icons you have under a new name, with copies of any uploaded files, and switches to it.
-- **Saved themes** can be changed and then saved again with **Save changes to…**, or deleted (the graphics go back to the built-in theme they were based on). They're kept in `data/graphics.json`, with their fonts and icons in `data/graphics/themes/`.
-- **Switching themes** asks first when there are unsaved changes, since they'd be lost.
-
-**Settings tab: timer font.** Upload a `.woff2`, `.woff`, `.ttf` or `.otf` file of up to 10 MB to use for the timer. The file is kept in `data/fonts/`. **Use default font** switches back.
-
-**Settings tab: timer for OBS.** This shows the timer page's address with a **Copy** button. In OBS, add a **Browser** source with that address, for example `http://localhost:3000/overlay/timer.html` on the OBS PC.
-
-- **What it shows:** just the clock, on a transparent background, in the timer font. It fills whatever size you give the source and stays in step with the Dashboard.
-- **Changing its look:** use the Browser source's **Custom CSS**, for example `.clock { color: gold; text-align: left; }`.
-- **Status:** the page's `body` has `data-status="stopped|running|paused|finished"`, so you can style each state.
 
 **Settings tab: Stream Deck.** Run the timer from a Stream Deck or any tool that can send a web request.
 
@@ -236,7 +238,7 @@ Clone the repo on Windows, run `npm install` and `npm start` in PowerShell, and 
 
 ## Broadcast themes
 
-Each year's look is a theme: a folder in `themes/`, picked in Settings. This year's is `themes/oot-2026/` (*Ocarina of Time*).
+Each year's look is a theme: a folder in `themes/`, picked on the Graphics tab's Broadcast theme page. This year's is `themes/oot-2026/` (*Ocarina of Time*).
 
 | File | What it's for |
 |---|---|
@@ -244,7 +246,7 @@ Each year's look is a theme: a folder in `themes/`, picked in Settings. This yea
 | `theme.css` | The theme's own styling on top of each graphic's layout, and `@font-face` rules for its fonts |
 | `fonts/`, images | Files `theme.css` and `theme.json` refer to |
 
-Graphics use the colors as `--g-panel`, `--g-frame`, `--g-text`, `--g-accent`, `--g-money` and `--g-sparkle` (plus `--g-<name>-rgb` for see-through versions), the fonts as `--g-font-display` and `--g-font-body`, and the panel see-through as `--g-panel-opacity`. On the Omnibar, the background, top line and separators use `--ob-bg-rgb`, `--ob-line` and `--ob-sep` (and `--ob-sep-rgb`): the theme's panel color, black and the theme's frame color unless colors are picked on the Graphics tab. For next year, copy the folder, rename it, and change what's in it; colors and fonts changed in Settings apply on top.
+Graphics use the colors as `--g-panel`, `--g-frame`, `--g-text`, `--g-accent`, `--g-money` and `--g-sparkle` (plus `--g-<name>-rgb` for see-through versions), the fonts as `--g-font-display` and `--g-font-body`, and the panel see-through as `--g-panel-opacity`. On the Omnibar, the background, top line and separators use `--ob-bg-rgb`, `--ob-line` and `--ob-sep` (and `--ob-sep-rgb`): the theme's panel color, black and the theme's frame color unless colors are picked on the Graphics tab. For next year, copy the folder, rename it, and change what's in it; colors and fonts changed on the Graphics tab apply on top.
 
 OBS's Browser sources use an older Chromium than desktop Chrome, so graphics and themes avoid newer CSS such as `:has()`, container queries, `color-mix()` and nesting.
 

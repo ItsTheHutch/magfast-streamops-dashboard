@@ -267,78 +267,80 @@
       </div>
     </section>
 
-    <!-- Graphics tab: what's on stream, and the Omnibar's content -->
-    <section id="tab-graphics" class="panel" role="tabpanel" hidden>
-      <div class="gfx-top">
-        <section class="setting-card gfx-scene" aria-labelledby="gfx-omnibar-title">
-          <header class="card-head">
-            <h2 id="gfx-omnibar-title">Omnibar</h2>
-            <p>The bar along the bottom of every scene: logos, the ticker and the donation total. Milestone celebrations play in the middle, in the ticker's place. This preview is live.</p>
-          </header>
+    <!-- Graphics tab: a page per graphic, plus the theme and timer font they share -->
+    <section id="tab-graphics" class="panel gfx-page" role="tabpanel" hidden>
+      <nav class="gfx-nav" aria-label="Graphics">
+        <button type="button" data-view="omnibar">Omnibar</button>
+        <button type="button" data-view="upnext">Up Next</button>
+        <button type="button" data-view="theme" class="gfx-nav-gap">Broadcast theme</button>
+        <button type="button" data-view="font">Timer font</button>
+      </nav>
+
+      <div class="gfx-view gfx-omnibar" id="gfx-view-omnibar" data-view="omnibar">
+        <header class="gfx-page-head">
+          <h2 id="gfx-omnibar-title">Omnibar</h2>
+          <p>The bar along the bottom of every scene: logos, the ticker and the donation total. Milestone celebrations play in the middle, in the ticker's place.</p>
+        </header>
+
+        <!-- Live, and kept in view while you scroll, so every change below shows as you make it. -->
+        <div class="gfx-preview-dock">
           <div class="gfx-preview" id="gfx-preview">
             <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
           </div>
-          <div class="gfx-source">
-            <label for="omnibar-url">Address for OBS</label>
-            <div class="copy-field">
-              <input id="omnibar-url" readonly spellcheck="false">
-              <button type="button" class="btn copy-btn" data-copy="omnibar-url" data-copy-name="Omnibar address" aria-label="Copy the Omnibar address"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
+        </div>
+
+        <!-- During the show -->
+        <div class="gfx-row gfx-row-live">
+          <section class="setting-card gfx-total-card" aria-labelledby="gfx-total-title">
+            <header class="card-head">
+              <h2 id="gfx-total-title">Donation total</h2>
+            </header>
+            <p class="gfx-total" id="gfx-total">$0</p>
+            <p class="gfx-total-status" id="gfx-total-status"></p>
+            <label>Shown under the total<input id="gfx-total-label" maxlength="80" placeholder="raised for Child's Play"></label>
+            <form class="gfx-test-total" id="gfx-test-total" autocomplete="off" novalidate>
+              <label>Test amount <small>Shows on every Omnibar, OBS included, in place of the real total until you go back. Milestones aren't celebrated for it.</small>
+                <span class="gfx-test-row">
+                  <input name="value" type="number" min="0" step="any" inputmode="decimal" placeholder="12345">
+                  <button type="submit" class="btn">Show test amount</button>
+                </span>
+              </label>
+              <p class="gfx-test-state" id="gfx-test-state" hidden>
+                <span id="gfx-test-text"></span>
+                <button type="button" id="gfx-test-clear" class="btn primary">Back to the real total</button>
+              </p>
+            </form>
+            <div class="card-foot">
+              <a href="#settings" data-goto="settings" data-section="set-tiltify" class="text-link">Tiltify settings</a>
+              <button type="button" id="gfx-tiltify-refresh" class="btn">Check now</button>
             </div>
-            <p class="overlay-hint">In OBS, add a <strong>Browser</strong> source of 1920×1080 covering the whole canvas, above everything else. Put it in each scene with <strong>Paste (Reference)</strong>, so it keeps running through scene changes. <a id="omnibar-url-open" target="_blank" rel="noopener">Open it in a new tab</a></p>
-          </div>
-        </section>
+          </section>
 
-        <section class="setting-card gfx-total-card" aria-labelledby="gfx-total-title">
-          <header class="card-head">
-            <h2 id="gfx-total-title">Donation total</h2>
-          </header>
-          <p class="gfx-total" id="gfx-total">$0</p>
-          <p class="gfx-total-status" id="gfx-total-status"></p>
-          <label>Shown under the total<input id="gfx-total-label" maxlength="80" placeholder="raised for Child's Play"></label>
-          <form class="gfx-test-total" id="gfx-test-total" autocomplete="off" novalidate>
-            <label>Test amount <small>Shows on every Omnibar, OBS included, in place of the real total until you go back. Milestones aren't celebrated for it.</small>
-              <span class="gfx-test-row">
-                <input name="value" type="number" min="0" step="any" inputmode="decimal" placeholder="12345">
-                <button type="submit" class="btn">Show test amount</button>
-              </span>
-            </label>
-            <p class="gfx-test-state" id="gfx-test-state" hidden>
-              <span id="gfx-test-text"></span>
-              <button type="button" id="gfx-test-clear" class="btn primary">Back to the real total</button>
-            </p>
-          </form>
-          <div class="card-foot">
-            <a href="#settings" data-goto="settings" data-section="set-tiltify" class="text-link">Tiltify settings</a>
-            <button type="button" id="gfx-tiltify-refresh" class="btn">Check now</button>
-          </div>
-        </section>
-      </div>
-
-      <div class="gfx-grid">
-        <section class="setting-card" aria-labelledby="gfx-ticker-title">
-          <header class="card-head">
-            <h2 id="gfx-ticker-title">Ticker</h2>
-            <p>Your messages, upcoming runs and incentives take turns, each written out like in-game dialogue. Changes show on stream as soon as you leave a field.</p>
-          </header>
-          <ul class="gfx-list" id="gfx-messages" aria-label="Ticker messages"></ul>
-          <form class="gfx-add" id="gfx-message-add" autocomplete="off">
-            <label class="grow">New message<input name="text" maxlength="240" placeholder="Donate at tiltify.com/@magfast to support Child's Play!"></label>
-            <button type="submit" class="btn">Add message</button>
-          </form>
-          <div class="gfx-options">
-            <label class="check-row"><input type="checkbox" id="gfx-show-upcoming"> Upcoming runs, from Next Segment and Future runs</label>
-            <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
-            <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
-            <label class="gfx-speed">Scroll speed <small>How fast a line too long for the bar slides along once it's written out to the edge.</small>
-              <span class="gfx-speed-row">
-                <span aria-hidden="true">Slower</span>
-                <input type="range" id="gfx-scroll-speed" step="10">
-                <span aria-hidden="true">Faster</span>
-                <output id="gfx-scroll-speed-value"></output>
-              </span>
-            </label>
-          </div>
-        </section>
+          <section class="setting-card" aria-labelledby="gfx-ticker-title">
+            <header class="card-head">
+              <h2 id="gfx-ticker-title">Ticker</h2>
+              <p>Your messages, upcoming runs and incentives take turns, each written out like in-game dialogue. Changes show on stream as soon as you leave a field.</p>
+            </header>
+            <ul class="gfx-list" id="gfx-messages" aria-label="Ticker messages"></ul>
+            <form class="gfx-add" id="gfx-message-add" autocomplete="off">
+              <label class="grow">New message<input name="text" maxlength="240" placeholder="Donate at tiltify.com/@magfast to support Child's Play!"></label>
+              <button type="submit" class="btn">Add message</button>
+            </form>
+            <div class="gfx-options">
+              <label class="check-row"><input type="checkbox" id="gfx-show-upcoming"> Upcoming runs, from Next Segment and Future runs</label>
+              <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
+              <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
+              <label class="gfx-speed">Scroll speed <small>How fast a line too long for the bar slides along once it's written out to the edge.</small>
+                <span class="gfx-speed-row">
+                  <span aria-hidden="true">Slower</span>
+                  <input type="range" id="gfx-scroll-speed" step="10">
+                  <span aria-hidden="true">Faster</span>
+                  <output id="gfx-scroll-speed-value"></output>
+                </span>
+              </label>
+            </div>
+          </section>
+        </div>
 
         <section class="setting-card" aria-labelledby="gfx-milestones-title">
           <header class="card-head">
@@ -353,32 +355,35 @@
           </form>
         </section>
 
-        <section class="setting-card" aria-labelledby="gfx-look-title">
-          <header class="card-head">
-            <h2 id="gfx-look-title">Bar look</h2>
-            <p>The Omnibar's colors and the separators between its logos, ticker and total. Until you pick one, the background and separators follow the broadcast theme, and the top line is black.</p>
-          </header>
-          <div class="bar-colors" id="gfx-bar-colors"></div>
-          <p class="gfx-note">How see-through the background is comes from <a href="#settings" data-goto="settings" data-section="set-theme" class="text-link">Panel see-through</a> in the broadcast theme.</p>
-          <fieldset class="sep-choices">
-            <legend>Separators</legend>
-            <div class="sep-grid" id="gfx-separators"></div>
-          </fieldset>
-        </section>
+        <!-- Set up once -->
+        <div class="gfx-row">
+          <section class="setting-card" aria-labelledby="gfx-look-title">
+            <header class="card-head">
+              <h2 id="gfx-look-title">Bar look</h2>
+              <p>The Omnibar's colors and the separators between its logos, ticker and total. Until you pick one, the background and separators follow the broadcast theme, and the top line is black.</p>
+            </header>
+            <div class="bar-colors" id="gfx-bar-colors"></div>
+            <p class="gfx-note">How see-through the background is comes from <a href="#graphics/theme" data-goto="graphics" data-view="theme" class="text-link">Panel see-through</a> in the broadcast theme.</p>
+            <fieldset class="sep-choices">
+              <legend>Separators</legend>
+              <div class="sep-grid" id="gfx-separators"></div>
+            </fieldset>
+          </section>
 
-        <section class="setting-card" aria-labelledby="gfx-icons-title">
-          <header class="card-head">
-            <h2 id="gfx-icons-title">Total icons</h2>
-            <p>Change the icon in front of the donation total as the total grows. Each icon shows from its amount until the next one's, and swaps in with a pixel effect. To see it, show a test amount.</p>
-          </header>
-          <ul class="gfx-list" id="gfx-total-icons" aria-label="Icons for the donation total, lowest amount first"></ul>
-          <form class="gfx-add gfx-icon-add" id="gfx-icon-add" autocomplete="off" novalidate>
-            <label>From<input name="from" type="number" min="0" step="any" inputmode="decimal" placeholder="5000" required></label>
-            <input type="file" name="file" class="sr-only" tabindex="-1" accept=".png,.jpg,.jpeg,.webp,.gif,.svg">
-            <button type="submit" class="btn">Upload icon</button>
-          </form>
-          <p class="field-error" id="gfx-icon-error" hidden></p>
-        </section>
+          <section class="setting-card" aria-labelledby="gfx-icons-title">
+            <header class="card-head">
+              <h2 id="gfx-icons-title">Total icons</h2>
+              <p>Change the icon in front of the donation total as the total grows. Each icon shows from its amount until the next one's, and swaps in with a pixel effect. To see it, show a test amount.</p>
+            </header>
+            <ul class="gfx-list" id="gfx-total-icons" aria-label="Icons for the donation total, lowest amount first"></ul>
+            <form class="gfx-add gfx-icon-add" id="gfx-icon-add" autocomplete="off" novalidate>
+              <label>From<input name="from" type="number" min="0" step="any" inputmode="decimal" placeholder="5000" required></label>
+              <input type="file" name="file" class="sr-only" tabindex="-1" accept=".png,.jpg,.jpeg,.webp,.gif,.svg">
+              <button type="submit" class="btn">Upload icon</button>
+            </form>
+            <p class="field-error" id="gfx-icon-error" hidden></p>
+          </section>
+        </div>
 
         <section class="setting-card" aria-labelledby="gfx-logos-title">
           <header class="card-head">
@@ -392,6 +397,96 @@
             <button type="button" id="gfx-logo-upload" class="btn primary">Upload logos</button>
           </div>
         </section>
+
+        <section class="setting-card gfx-obs" aria-labelledby="gfx-obs-title">
+          <header class="card-head">
+            <h2 id="gfx-obs-title">Add to OBS</h2>
+          </header>
+            <label for="omnibar-url">Address</label>
+            <div class="copy-field">
+              <input id="omnibar-url" readonly spellcheck="false">
+              <button type="button" class="btn copy-btn" data-copy="omnibar-url" data-copy-name="Omnibar address" aria-label="Copy the Omnibar address"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
+            </div>
+            <p class="overlay-hint">In OBS, add a <strong>Browser</strong> source of 1920×1080 covering the whole canvas, above everything else. Put it in each scene with <strong>Paste (Reference)</strong>, so it keeps running through scene changes. <a id="omnibar-url-open" target="_blank" rel="noopener">Open it in a new tab</a></p>
+        </section>
+      </div>
+
+      <div class="gfx-view" id="gfx-view-upnext" data-view="upnext" hidden>
+        <section class="setting-card gfx-soon" aria-labelledby="gfx-upnext-title">
+          <header class="card-head">
+            <h2 id="gfx-upnext-title">Up Next</h2>
+            <p>The scene between segments, showing what's coming up. There's nothing to set up for it yet.</p>
+          </header>
+        </section>
+      </div>
+
+      <div class="gfx-view" id="gfx-view-theme" data-view="theme" hidden>
+        <form id="theme-settings" class="theme-settings setting-card" autocomplete="off" novalidate>
+          <header class="card-head">
+            <h2>Broadcast theme</h2>
+            <p>The look of the stream's graphics, which changes each year. Colors, fonts and icons apply on stream straight away; the dashboard keeps its own look. Built-in themes never change: to keep your changes, save them as a new theme.</p>
+          </header>
+          <div class="theme-preview" id="theme-preview">
+            <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
+          </div>
+          <div class="theme-pick">
+            <label>Theme<select id="theme-select"></select></label>
+            <p class="theme-state" id="theme-state" aria-live="polite"></p>
+          </div>
+          <fieldset class="theme-colors">
+            <legend>Colors</legend>
+            <div class="theme-color-grid" id="theme-colors"></div>
+            <label class="theme-opacity">Panel see-through<input type="range" id="theme-opacity" min="0" max="1" step="0.01"><output id="theme-opacity-value"></output></label>
+          </fieldset>
+          <fieldset class="theme-fonts">
+            <legend>Fonts</legend>
+            <div id="theme-fonts"></div>
+          </fieldset>
+          <fieldset class="theme-fonts theme-icons">
+            <legend>Icons</legend>
+            <div id="theme-icons"></div>
+          </fieldset>
+          <div class="card-foot">
+            <button type="button" id="theme-delete" class="btn danger" hidden>Delete theme</button>
+            <div class="theme-actions">
+              <button type="button" id="theme-reset" class="btn">Undo changes</button>
+              <button type="button" id="theme-save" class="btn" hidden>Save changes</button>
+              <button type="button" id="theme-save-as" class="btn primary">Save as new theme</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="gfx-view" id="gfx-view-font" data-view="font" hidden>
+        <section class="font-settings setting-card" aria-labelledby="font-title">
+          <header class="card-head">
+            <h2 id="font-title">Timer font</h2>
+            <p>Used for the timer on the Dashboard and in OBS. Upload a <code>.woff2</code>, <code>.woff</code>, <code>.ttf</code> or <code>.otf</code> file of up to 10 MB.</p>
+          </header>
+          <div class="font-layout">
+            <div class="font-choice">
+              <div class="font-preview timer-face" aria-hidden="true">1:23:45.6</div>
+              <p class="font-current" id="font-current">Using the default font.</p>
+              <div class="font-actions">
+                <input type="file" id="font-file" class="sr-only" tabindex="-1" accept=".woff2,.woff,.ttf,.otf">
+                <button type="button" id="font-upload" class="btn primary">Upload font</button>
+                <button type="button" id="font-clear" class="btn" hidden>Use default font</button>
+              </div>
+            </div>
+
+            <div class="overlay-url">
+              <label for="timer-url">Timer for OBS</label>
+              <div class="copy-field">
+                <input id="timer-url" readonly spellcheck="false">
+                <button type="button" class="btn copy-btn" data-copy="timer-url" data-copy-name="Timer address" aria-label="Copy the timer address">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+              <p class="overlay-hint">In OBS, add a <strong>Browser</strong> source with this address. It shows just the clock, on a transparent background, in this font, and fills the size you give the source. <a id="timer-url-open" target="_blank" rel="noopener">Open it in a new tab</a></p>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -402,8 +497,6 @@
         <a href="#settings" data-section="set-import">Performer import</a>
         <a href="#settings" data-section="set-twitch">Twitch</a>
         <a href="#settings" data-section="set-tiltify">Tiltify</a>
-        <a href="#settings" data-section="set-theme">Broadcast theme</a>
-        <a href="#settings" data-section="set-font">Timer font</a>
         <a href="#settings" data-section="set-deck">Stream Deck</a>
         <a href="#settings" data-section="set-files">OBS text files</a>
         <a href="#settings" data-section="set-reset" class="nav-danger">Nuclear reset</a>
@@ -525,71 +618,6 @@
             <button type="submit" id="tiltify-save" class="btn primary">Save and check</button>
           </div>
         </form>
-
-        <form id="theme-settings" class="theme-settings setting-card" autocomplete="off" novalidate>
-          <header class="card-head" id="set-theme">
-            <h2>Broadcast theme</h2>
-            <p>The look of the stream's graphics, which changes each year. Colors, fonts and icons apply on stream straight away; the dashboard keeps its own look. Built-in themes never change: to keep your changes, save them as a new theme.</p>
-          </header>
-          <div class="theme-preview" id="theme-preview">
-            <iframe src="/graphics/omnibar" title="Omnibar preview" tabindex="-1" loading="lazy"></iframe>
-          </div>
-          <div class="theme-pick">
-            <label>Theme<select id="theme-select"></select></label>
-            <p class="theme-state" id="theme-state" aria-live="polite"></p>
-          </div>
-          <fieldset class="theme-colors">
-            <legend>Colors</legend>
-            <div class="theme-color-grid" id="theme-colors"></div>
-            <label class="theme-opacity">Panel see-through<input type="range" id="theme-opacity" min="0" max="1" step="0.01"><output id="theme-opacity-value"></output></label>
-          </fieldset>
-          <fieldset class="theme-fonts">
-            <legend>Fonts</legend>
-            <div id="theme-fonts"></div>
-          </fieldset>
-          <fieldset class="theme-fonts theme-icons">
-            <legend>Icons</legend>
-            <div id="theme-icons"></div>
-          </fieldset>
-          <div class="card-foot">
-            <button type="button" id="theme-delete" class="btn danger" hidden>Delete theme</button>
-            <div class="theme-actions">
-              <button type="button" id="theme-reset" class="btn">Undo changes</button>
-              <button type="button" id="theme-save" class="btn" hidden>Save changes</button>
-              <button type="button" id="theme-save-as" class="btn primary">Save as new theme</button>
-            </div>
-          </div>
-        </form>
-
-        <section class="font-settings setting-card" aria-labelledby="font-title">
-          <header class="card-head" id="set-font">
-            <h2 id="font-title">Timer font</h2>
-            <p>Used for the timer on the Dashboard and in OBS. Upload a <code>.woff2</code>, <code>.woff</code>, <code>.ttf</code> or <code>.otf</code> file of up to 10 MB.</p>
-          </header>
-          <div class="font-layout">
-            <div class="font-choice">
-              <div class="font-preview timer-face" aria-hidden="true">1:23:45.6</div>
-              <p class="font-current" id="font-current">Using the default font.</p>
-              <div class="font-actions">
-                <input type="file" id="font-file" class="sr-only" tabindex="-1" accept=".woff2,.woff,.ttf,.otf">
-                <button type="button" id="font-upload" class="btn primary">Upload font</button>
-                <button type="button" id="font-clear" class="btn" hidden>Use default font</button>
-              </div>
-            </div>
-
-            <div class="overlay-url">
-              <label for="timer-url">Timer for OBS</label>
-              <div class="copy-field">
-                <input id="timer-url" readonly spellcheck="false">
-                <button type="button" class="btn copy-btn" data-copy="timer-url" data-copy-name="Timer address" aria-label="Copy the timer address">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
-                  <span>Copy</span>
-                </button>
-              </div>
-              <p class="overlay-hint">In OBS, add a <strong>Browser</strong> source with this address. It shows just the clock, on a transparent background, in this font, and fills the size you give the source. <a id="timer-url-open" target="_blank" rel="noopener">Open it in a new tab</a></p>
-            </div>
-          </div>
-        </section>
 
         <section class="macro-settings setting-card" aria-labelledby="macro-title">
           <header class="card-head" id="set-deck">

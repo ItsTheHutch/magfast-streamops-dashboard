@@ -99,25 +99,56 @@ function fillPlatformOptions(select) {
 
 /* ---------- Tabs ---------- */
 
+// The top bar's height, for things that stick just under it. It grows when it wraps on narrow windows.
+const topbar = $('.topbar');
+new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-height', `${topbar.offsetHeight}px`)).observe(topbar);
+
+// The Graphics tab has a page per graphic, picked in its sidebar. The page is part of the
+// address (#graphics/theme), so a reload or a link lands on it, and the tab remembers it.
+const graphicsViews = $$('.gfx-view').map((view) => view.dataset.view);
+let graphicsView = graphicsViews[0];
+
+function showGraphicsView(name) {
+  if (!graphicsViews.includes(name)) name = graphicsView;
+  graphicsView = name;
+  for (const view of $$('.gfx-view')) view.hidden = view.dataset.view !== name;
+  for (const button of $$('.gfx-nav button')) button.setAttribute('aria-current', button.dataset.view === name ? 'page' : 'false');
+}
+
+// name is a tab, or a tab and its page: 'graphics/theme'.
 function showTab(name) {
   const tabs = $$('.tab');
-  if (!tabs.some((t) => t.dataset.tab === name)) name = 'dashboard';
-  for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
-  for (const panel of $$('.panel')) panel.hidden = panel.id !== `tab-${name}`;
-  history.replaceState(null, '', `#${name}`);
+  let [tabName, view] = String(name).split('/');
+  if (!tabs.some((t) => t.dataset.tab === tabName)) tabName = 'dashboard';
+  for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.tab === tabName));
+  for (const panel of $$('.panel')) panel.hidden = panel.id !== `tab-${tabName}`;
+  if (tabName === 'graphics') showGraphicsView(view);
+  history.replaceState(null, '', tabName === 'graphics' ? `#graphics/${graphicsView}` : `#${tabName}`);
   document.dispatchEvent(new CustomEvent('tabchange'));
 }
 
 for (const tab of $$('.tab')) tab.addEventListener('click', () => showTab(tab.dataset.tab));
+for (const button of $$('.gfx-nav button')) {
+  button.addEventListener('click', () => {
+    showTab(`graphics/${button.dataset.view}`);
+    scrollTo({ top: 0 });
+  });
+}
 // In-page links to another tab, e.g. <a href="#edit" data-goto="edit">.
 document.addEventListener('click', (e) => {
   const link = e.target.closest('[data-goto]');
   if (!link) return;
   e.preventDefault();
-  showTab(link.dataset.goto);
-  // With data-section, also scroll to that Settings section.
-  if (link.dataset.section) document.getElementById(link.dataset.section)?.closest('.setting-card, .danger-zone')?.scrollIntoView({ block: 'start' });
+  // With data-view, a page of that tab: <a data-goto="graphics" data-view="theme">.
+  showTab(link.dataset.view ? `${link.dataset.goto}/${link.dataset.view}` : link.dataset.goto);
+  // With data-section, also scroll to that Settings section; otherwise start at the top.
+  const section = link.dataset.section && document.getElementById(link.dataset.section)?.closest('.setting-card, .danger-zone');
+  if (section) section.scrollIntoView({ block: 'start' });
+  else if (link.dataset.view) scrollTo({ top: 0 });
 });
+// The address changing without a reload, like Back or a typed #graphics/theme. Ours don't
+// fire this: showTab uses replaceState.
+addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 showTab(location.hash.slice(1));
 
 /* ---------- Run tab ---------- */
@@ -2030,7 +2061,6 @@ $('#gfx-milestones').addEventListener('change', (e) => {
 function previewCelebration(milestone) {
   const celebration = { id: milestone.id, amount: milestone.amount, message: milestone.message, currency: tiltifyStatus?.total?.currency ?? 'USD' };
   for (const frame of $$('#gfx-preview iframe, #theme-preview iframe')) frame.contentWindow?.postMessage({ type: 'celebrate', celebration }, location.origin);
-  $('#gfx-preview').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 $('#gfx-milestones').addEventListener('click', async (e) => {
@@ -2247,7 +2277,7 @@ function renderTotalIcons() {
     const about = Object.assign(document.createElement('div'), { className: 'gfx-icon-about' });
     about.innerHTML = '<strong></strong><span></span>';
     $('strong', about).textContent = icons.length ? `Below ${money(icons[0].from)}` : 'Any total';
-    $('span', about).innerHTML = 'The theme\'s icon, set in <a href="#settings" data-goto="settings" data-section="set-theme" class="text-link">Broadcast theme</a>';
+    $('span', about).innerHTML = 'The theme\'s icon, set in <a href="#graphics/theme" data-goto="graphics" data-view="theme" class="text-link">Broadcast theme</a>';
     li.append(iconPreview(graphics.theme.icons.total?.url), about);
     rows.push(li);
   }

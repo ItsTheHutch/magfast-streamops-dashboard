@@ -730,13 +730,56 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 
 /* ---------- Graphics tab ---------- */
 
-.gfx-top {
+/* A list of pages on the left, like Settings' sections, but each opens on its own. */
+.gfx-page {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px;
   align-items: start;
-  margin-bottom: 24px;
 }
+.gfx-nav {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gfx-nav button {
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.gfx-nav button:hover { color: var(--text); background: var(--raised); }
+.gfx-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gfx-nav button[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
+/* The graphics come first; what they share (the theme, the timer font) after a gap. */
+.gfx-nav .gfx-nav-gap { margin-top: 12px; }
+.gfx-view { min-width: 0; }
+.gfx-soon .card-head { margin-bottom: 0; }
+
+/* The Omnibar page: a preview of just the bar, kept in view, then the cards in the order they're
+   used: what changes during the show first, what's set up once after. */
+.gfx-omnibar { display: grid; gap: 24px; }
+.gfx-page-head h2 { margin: 0 0 6px; font-family: var(--display); font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+.gfx-page-head p { max-width: 72ch; margin: 0; color: var(--muted); }
+/* Sticks under the top bar (its height is measured, as it wraps on narrow windows). The page's
+   own background behind it hides the cards scrolling underneath. */
+.gfx-preview-dock {
+  position: sticky;
+  top: var(--topbar-height, 60px);
+  z-index: 5;
+  margin: -12px 0 -12px;
+  padding: 12px 0;
+  background: var(--ink);
+}
+.gfx-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.gfx-row-live { grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr); }
 /* Live previews of a graphics page. The checkerboard is where the stream shows through. */
 .gfx-preview, .theme-preview {
   position: relative;
@@ -745,15 +788,14 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }
-.gfx-preview { aspect-ratio: 16 / 9; }
+.gfx-preview { aspect-ratio: 1920 / 170; }
 /* A light color scheme, like the graphics pages', or Chrome paints the frame's background white. */
 .gfx-preview iframe, .theme-preview iframe { color-scheme: light; }
-.gfx-preview iframe { display: block; width: 100%; height: 100%; border: 0; }
-/* Settings shows just the bottom of the stage, where the Omnibar is. */
+/* Both show just the bottom of the stage, where the Omnibar is. */
 .theme-preview { aspect-ratio: 1920 / 230; margin-bottom: 20px; }
-.theme-preview iframe { position: absolute; bottom: 0; left: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }
-.gfx-source { margin-top: 18px; }
-.gfx-source > label { margin-bottom: 6px; color: var(--text); font-weight: 600; }
+.gfx-preview iframe, .theme-preview iframe { position: absolute; bottom: 0; left: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }
+.gfx-obs .card-head { margin-bottom: 12px; }
+.gfx-obs label { margin-bottom: 6px; color: var(--text); font-weight: 600; }
 
 .gfx-total {
   margin: 0;
@@ -792,13 +834,6 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .gfx-speed-row output { min-width: 110px; font-size: .875rem; color: var(--muted); text-align: right; }
 .text-link { color: var(--accent); }
 
-.gfx-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-.gfx-grid > :last-child { grid-column: 1 / -1; }
 
 /* Editable lists: ticker messages and milestones. */
 .gfx-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
@@ -988,15 +1023,26 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .sep-sample[data-sep="line"] i { top: 10px; bottom: 10px; width: 2px; margin-left: -1px; background: var(--sample-sep); border-radius: 1px; }
 .sep-sample[data-sep="none"] i { display: none; }
 
-.gfx-total-icon { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; }
-.gfx-total-icon.is-theme { grid-template-columns: auto minmax(0, 1fr); }
+/* The range ("until $2,000") has a line of its own under the amount, so it's never covered by
+   the buttons, however narrow the card. */
+.gfx-total-icon {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "pic from act" "pic until act";
+  gap: 4px 12px;
+  align-items: center;
+}
+.gfx-total-icon .theme-icon-preview { grid-area: pic; }
+.gfx-total-icon .gfx-icon-from { grid-area: from; }
+.gfx-total-icon .gfx-icon-until { grid-area: until; }
+.gfx-total-icon .gfx-icon-actions { grid-area: act; }
+.gfx-total-icon.is-theme .gfx-icon-about { grid-column: 2 / -1; grid-row: 1 / span 2; }
 .gfx-total-icon .theme-icon-preview { width: 48px; height: 48px; }
 .gfx-total-icon .theme-icon-preview img { width: 34px; height: 34px; }
 .gfx-icon-about { display: flex; flex-direction: column; min-width: 0; }
 .gfx-icon-about span { font-size: .9rem; color: var(--muted); }
 .gfx-icon-from { flex-direction: row; align-items: center; gap: 8px; margin: 0; color: var(--text); }
-.gfx-icon-from input { width: 120px; }
-.gfx-icon-until { font-size: .9rem; color: var(--muted); white-space: nowrap; }
+.gfx-icon-from input { width: 100%; min-width: 80px; max-width: 140px; }
+.gfx-icon-until { font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
 .gfx-icon-actions { display: flex; gap: 6px; }
 .gfx-icon-actions .btn:not(.icon-btn) { min-height: 34px; padding: 0 12px; font-size: .95rem; }
 .gfx-icon-add label:first-child { width: 160px; flex: none; }
@@ -1832,11 +1878,16 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 @media (max-width: 1100px) {
   .settings-page { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { display: none; }
+  /* Graphics needs its list to change page, so it becomes a row above the page. */
+  .gfx-page { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .gfx-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .gfx-nav button[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
+  .gfx-nav .gfx-nav-gap { margin-top: 0; margin-left: 12px; }
 }
 
 @media (max-width: 900px) {
   .font-layout, .import-layout { grid-template-columns: minmax(0, 1fr); }
-  .gfx-top, .gfx-grid { grid-template-columns: minmax(0, 1fr); }
+  .gfx-row, .gfx-row-live { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 820px) {
@@ -1870,10 +1921,9 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
   .horaro-source, .horaro-rules { grid-template-columns: minmax(0, 1fr); }
   .gfx-add { flex-wrap: wrap; }
   .gfx-add .grow, .gfx-milestone-add label:first-child { flex: 1 1 100%; width: auto; }
-  .gfx-total-icon { grid-template-columns: auto minmax(0, 1fr); }
-  .gfx-icon-until { grid-column: 2; }
-  .gfx-icon-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .sep-grid { grid-template-columns: minmax(0, 1fr); }
+  .gfx-total-icon { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pic from" "pic until" "act act"; }
+  .gfx-total-icon .gfx-icon-actions { justify-content: flex-end; margin-top: 4px; }
   .setting-card { padding: 18px 16px 20px; }
   .macro-row { grid-template-columns: minmax(0, 1fr); }
   .twitch-form, .twitch-creds { grid-template-columns: minmax(0, 1fr); }
