@@ -158,8 +158,8 @@ function normalizeFutureRun(raw) {
 }
 
 /*
-  The link between Edit Segment and the imported Horaro schedule. nextIndex is the schedule item in
-  Next Segment (null when Edit Segment isn't following the schedule) and nextKey identifies it, so it
+  The link between the Segment tab and the imported Horaro schedule. nextIndex is the schedule item in
+  Next Segment (null when the Segment tab isn't following the schedule) and nextKey identifies it, so it
   can be found again if runs are added or removed before it. imported holds what the schedule last
   put in Next Segment and each Future runs row: a row that still matches was not edited by hand, so
   a schedule refresh may update it.
@@ -253,7 +253,7 @@ export function splitNames(text) {
 }
 
 // Next Segment goes live, the first future run becomes Next Segment (its performer names
-// looked up in the directory), and the other future runs move up a row. When Edit Segment follows
+// looked up in the directory), and the other future runs move up a row. When the Segment tab follows
 // the schedule, the empty last row is filled with the next run from the schedule.
 export function promoteNext(live, directory, items = []) {
   const [first, ...later] = live.future;

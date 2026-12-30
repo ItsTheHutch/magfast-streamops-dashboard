@@ -854,8 +854,8 @@ function renderDashSegment(key) {
 
 /*
   Promoting from the Dashboard: the operator ticks "ready", then Move to Live does the same as
-  Edit Segment's button (and Undo move works from either tab). It's only offered when Edit Segment
-  has no unsaved changes, so what moves is exactly what the Dashboard shows. If Next Segment
+  the Segment tab's button (and Undo move works from either tab). It's only offered when the Segment
+  tab has no unsaved changes, so what moves is exactly what the Dashboard shows. If Next Segment
   changes after the box is ticked, the tick is cleared.
 */
 let readyFor = null; // the saved Next Segment the operator ticked "ready" for
@@ -863,9 +863,9 @@ let readyFor = null; // the saved Next Segment the operator ticked "ready" for
 // Why promotion isn't possible right now, or '' if it is.
 function promoteBlocker() {
   if (!socket.connected) return 'Reconnecting to the server…';
-  if (isDirty()) return 'Edit Segment has unsaved changes. Save or revert them first.';
+  if (isDirty()) return 'The Segment tab has unsaved changes. Save or revert them first.';
   if (isEmptySegment(live.next)) return 'Next Segment is empty.';
-  if (!live.next.type) return 'Next Segment needs a segment type. Choose one on Edit Segment.';
+  if (!live.next.type) return 'Next Segment needs a segment type. Choose one on the Segment tab.';
   const missing = missingSegmentTypes(promoteNext(live, directory, scheduleItems()));
   if (missing.length) return `${listOf(missing)} needs a segment type before it can move up.`;
   return '';
@@ -1106,7 +1106,7 @@ const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: '
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-// Which schedule rows are in Edit Segment right now: { index: 'Live' | 'Next' | 'Future run N' }.
+// Which schedule rows are on the Segment tab right now: { index: 'Live' | 'Next' | 'Future run N' }.
 function scheduleMarks() {
   const marks = {};
   const items = scheduleItems();
@@ -1136,8 +1136,8 @@ function renderSchedule() {
 
   const following = live && live.schedule.nextIndex !== null && items[live.schedule.nextIndex];
   $('#sched-follow-text').textContent = following
-    ? `Edit Segment is following this schedule. ${items[live.schedule.nextIndex].name || 'The marked run'} is in Next Segment.`
-    : 'Edit Segment isn\'t following the schedule. Choose Load as Next on a run to fill Next Segment and Future runs from it.';
+    ? `The Segment tab is following this schedule. ${items[live.schedule.nextIndex].name || 'The marked run'} is in Next Segment.`
+    : 'The Segment tab isn\'t following the schedule. Choose Load as Next on a run to fill Next Segment and Future runs from it.';
   $('#sched-follow').dataset.following = String(Boolean(following));
   $('#sched-unlink').hidden = !following;
 
@@ -1275,7 +1275,7 @@ $('#sched-refresh').addEventListener('click', async () => {
   button.textContent = 'Refreshing…';
   try {
     const { updatedEditSegment } = await request('schedule:refresh', undefined, 30000);
-    toast(updatedEditSegment ? 'Schedule refreshed. Edit Segment was updated with the changes.' : 'Schedule refreshed.');
+    toast(updatedEditSegment ? 'Schedule refreshed. The Segment tab was updated with the changes.' : 'Schedule refreshed.');
   } catch (err) {
     toast(`Schedule not refreshed: ${err.message}`, 'error');
   } finally {
@@ -1288,7 +1288,7 @@ $('#sched-table').addEventListener('click', async (e) => {
   const button = e.target.closest('[data-load]');
   if (!button) return;
   const item = scheduleItems()[Number(button.dataset.load)];
-  if (isDirty()) return toast('Edit Segment has unsaved changes. Save or revert them before loading from the schedule.', 'error');
+  if (isDirty()) return toast('The Segment tab has unsaved changes. Save or revert them before loading from the schedule.', 'error');
   const confirmed = await confirmAction({
     title: `Load ${item.name || 'this run'} as Next Segment?`,
     body: 'Next Segment and Future runs are replaced with this run and the four after it, and saved straight away. After that, they follow the schedule. Live Segment doesn\'t change.',
@@ -1306,7 +1306,7 @@ $('#sched-table').addEventListener('click', async (e) => {
 $('#sched-unlink').addEventListener('click', async () => {
   try {
     await request('schedule:unlink');
-    toast('Edit Segment stopped following the schedule. Its rows are kept as they are.');
+    toast('The Segment tab stopped following the schedule. Its rows are kept as they are.');
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -1384,7 +1384,7 @@ scheduleForm.addEventListener('submit', async (e) => {
 $('#schedule-reset').addEventListener('click', async () => {
   const confirmed = await confirmAction({
     title: 'Reset the schedule data?',
-    body: 'The imported schedule is deleted and the Horaro settings go back to their defaults. Edit Segment stops following the schedule, but its rows are kept. A backup copy is saved in data/backups first.',
+    body: 'The imported schedule is deleted and the Horaro settings go back to their defaults. The Segment tab stops following the schedule, but its rows are kept. A backup copy is saved in data/backups first.',
     confirm: 'Reset schedule data',
     danger: true,
   });
@@ -2404,13 +2404,24 @@ function renderTiltify() {
   $('#gfx-test-text').textContent = testing
     ? `On stream now: ${money(t.testTotal, { cents: true })}, a test amount. The real total is ${money(t.realTotal?.value ?? 0, { cents: true })}.`
     : '';
-  const status = $('#gfx-total-status');
-  status.dataset.state = !t?.configured ? 'off' : t.error ? 'error' : 'ok';
-  status.textContent = !t?.configured
+  const state = !t?.configured ? 'off' : t.error ? 'error' : 'ok';
+  const statusText = !t?.configured
     ? 'Tiltify isn\'t set up yet, so the Omnibar shows $0.'
     : t.error
       ? t.error
       : `${t.campaignName || 'Campaign'}${t.updatedAt ? `, checked at ${new Date(t.updatedAt).toLocaleTimeString()}` : ''}.`;
+  for (const status of [$('#gfx-total-status'), $('#dash-total-status')]) {
+    status.dataset.state = state;
+    status.textContent = statusText;
+  }
+
+  // The Dashboard's On stream card: the same total, and a warning while a test amount is up.
+  $('#dash-total').textContent = $('#gfx-total').textContent;
+  $('#dash-total').dataset.test = String(testing);
+  $('#dash-test').hidden = !testing;
+  $('#dash-test-text').textContent = testing
+    ? `A test amount is on stream, not the real total of ${money(t.realTotal?.value ?? 0, { cents: true })}.`
+    : '';
 
   const box = $('#tiltify-connection');
   box.dataset.connected = String(Boolean(t?.configured && !t.error && t.campaignName));
@@ -2450,6 +2461,7 @@ $('#gfx-test-total').addEventListener('submit', (e) => {
   setTestTotal(value);
 });
 $('#gfx-test-clear').addEventListener('click', () => setTestTotal(null));
+$('#dash-test-clear').addEventListener('click', () => setTestTotal(null));
 
 $('#gfx-tiltify-refresh').addEventListener('click', async () => {
   try {
@@ -2756,7 +2768,7 @@ markCurrentSection();
 const settingsForm = $('#settings-form');
 let savedSettings = null; // last saved settings from the server
 
-// One row per output field, grouped like the Edit Segment tab.
+// One row per output field, grouped like the Segment tab.
 function buildSettingsForm() {
   const container = $('#settings-groups');
   for (const group of OUTPUT_GROUPS) {

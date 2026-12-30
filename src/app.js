@@ -85,7 +85,7 @@ export function createApp(config) {
     onResult(result) {
       const now = Date.now();
       store.saveSchedule({ ...result, fetchedAt: now, checkedAt: now, error: null });
-      // Rows in Edit Segment that came from the schedule and weren't edited follow the changes.
+      // Rows on the Segment tab that came from the schedule and weren't edited follow the changes.
       const synced = syncLive(store.getLive(), result.items, store.getPerformers());
       if (synced) commitLive(synced);
       io.emit('schedule', scheduleMessage());
@@ -473,7 +473,7 @@ export function createApp(config) {
     handle(socket, 'schedule:unlink', () => commitLive(unlink(store.getLive())));
 
     // Deletes the imported schedule, puts the Horaro settings back to their defaults and stops
-    // Edit Segment following the schedule (its rows are kept). A backup is made first.
+    // the Segment tab following the schedule (its rows are kept). A backup is made first.
     handle(socket, 'schedule:reset', async () => {
       const backup = store.backup('schedule-reset');
       resetSchedule();

@@ -17,7 +17,7 @@
     <div class="brand"><img class="brand-logo" src="img/magfast-logo.png" alt="magFAST" width="92" height="32"><span>StreamOps</span></div>
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="dashboard">Dashboard</button>
-      <button class="tab" role="tab" data-tab="edit">Edit Segment</button>
+      <button class="tab" role="tab" data-tab="edit">Segment</button>
       <button class="tab" role="tab" data-tab="schedule">Schedule</button>
       <button class="tab" role="tab" data-tab="performers">Performers</button>
       <button class="tab" role="tab" data-tab="graphics">Graphics</button>
@@ -29,40 +29,6 @@
   <main>
     <!-- Dashboard tab -->
     <section id="tab-dashboard" class="panel" role="tabpanel" hidden>
-      <!-- Twitch stream title and category, as Twitch has them now. -->
-      <section class="twitch-panel" id="twitch-panel" data-state="off" aria-labelledby="twitch-heading">
-        <header class="twitch-head">
-          <h2 id="twitch-heading">Twitch</h2>
-          <a class="twitch-channel" id="twitch-channel" target="_blank" rel="noopener" hidden></a>
-          <p class="twitch-error" id="twitch-error" role="alert" hidden></p>
-        </header>
-        <div class="twitch-reminder" id="twitch-reminder" role="status" hidden>
-          <p id="twitch-reminder-text"></p>
-          <button type="button" id="twitch-dismiss" class="btn small">Dismiss</button>
-        </div>
-        <p class="twitch-off" id="twitch-off">Connect the channel's Twitch account in <a href="#settings" data-goto="settings">Settings</a> to change the stream title and category from here.</p>
-        <form class="twitch-form" id="twitch-form" autocomplete="off" novalidate hidden>
-          <label class="twitch-title">Stream title
-            <input name="title" maxlength="140">
-            <small class="twitch-count" id="twitch-count" aria-live="polite"></small>
-          </label>
-          <div class="twitch-category">
-            <label for="twitch-category">Category</label>
-            <div class="combo">
-              <img class="combo-art" id="twitch-art" alt="" hidden>
-              <input id="twitch-category" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="twitch-results" placeholder="Search Twitch categories">
-              <ul class="combo-list" id="twitch-results" role="listbox" aria-label="Twitch categories" hidden></ul>
-            </div>
-            <small class="twitch-hint" id="twitch-category-hint"></small>
-          </div>
-          <div class="twitch-actions">
-            <button type="button" id="twitch-fill" class="btn">Use Live Segment</button>
-            <button type="button" id="twitch-revert" class="btn" disabled>Revert</button>
-            <button type="submit" id="twitch-update" class="btn twitch-btn" disabled>Update Twitch</button>
-          </div>
-        </form>
-      </section>
-
       <div class="dash">
         <div class="dash-left">
           <section class="segment live dash-live dash-segment" data-dash="current" data-type="" aria-labelledby="dash-current-title">
@@ -77,7 +43,7 @@
             </dl>
             <h3 class="dash-sub" id="dash-current-performers" data-role="performers-title">Performers</h3>
             <ul class="dash-performers" data-role="performers" aria-labelledby="dash-current-performers"></ul>
-            <p class="dash-empty" data-role="empty" hidden>Nothing is live yet. Set up a segment on <a href="#edit" data-goto="edit">Edit Segment</a>.</p>
+            <p class="dash-empty" data-role="empty" hidden>Nothing is live yet. Set up a segment on the <a href="#edit" data-goto="edit">Segment</a> tab.</p>
           </section>
 
           <!-- Promote Next Segment to Live, once the operator has checked it. -->
@@ -102,36 +68,88 @@
             </dl>
             <h3 class="dash-sub" id="dash-next-performers" data-role="performers-title">Performers</h3>
             <ul class="dash-performers" data-role="performers" aria-labelledby="dash-next-performers"></ul>
-            <p class="dash-empty" data-role="empty" hidden>Nothing is set up yet. Set up the next segment on <a href="#edit" data-goto="edit">Edit Segment</a>.</p>
+            <p class="dash-empty" data-role="empty" hidden>Nothing is set up yet. Set up the next segment on the <a href="#edit" data-goto="edit">Segment</a> tab.</p>
           </section>
         </div>
 
-        <section class="timer-panel" aria-labelledby="timer-title">
-          <div class="timer" data-status="stopped">
-            <canvas class="race-flag" aria-hidden="true"></canvas>
-            <header class="timer-head">
-              <h2 id="timer-title">Timer</h2>
-              <p class="timer-status" id="timer-status"></p>
+        <div class="dash-right">
+          <section class="timer-panel" aria-labelledby="timer-title">
+            <div class="timer" data-status="stopped">
+              <canvas class="race-flag" aria-hidden="true"></canvas>
+              <header class="timer-head">
+                <h2 id="timer-title">Timer</h2>
+                <p class="timer-status" id="timer-status"></p>
+              </header>
+              <div class="timer-clock timer-face" id="timer-clock" role="timer" aria-label="Timer"></div>
+              <div class="timer-foot">
+              <div class="timer-controls">
+                <button type="button" id="timer-start" class="btn timer-btn go" disabled>Start</button>
+                <button type="button" id="timer-pause" class="btn timer-btn hold" hidden>Pause</button>
+                <button type="button" id="timer-resume" class="btn timer-btn go" hidden>Resume</button>
+                <button type="button" id="timer-finish" class="btn timer-btn finish" hidden><svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="flag-pole" d="M5 3v18"/><rect class="flag-cloth" x="6" y="4" width="14" height="9"/><rect x="6.0" y="4" width="3.5" height="3"/><rect x="13.0" y="4" width="3.5" height="3"/><rect x="9.5" y="7" width="3.5" height="3"/><rect x="16.5" y="7" width="3.5" height="3"/><rect x="6.0" y="10" width="3.5" height="3"/><rect x="13.0" y="10" width="3.5" height="3"/></svg>Finish</button>
+                <button type="button" id="timer-unfinish" class="btn timer-btn" hidden>Undo finish</button>
+                <button type="button" id="timer-reset" class="btn timer-btn stop" disabled>Reset</button>
+              </div>
+              <button type="button" id="timer-race" class="race-toggle" aria-pressed="false" hidden>Race Mode</button>
+              </div>
+            </div>
+            <div class="runners" id="runners"></div>
+          </section>
+
+          <!-- Twitch stream title and category, as Twitch has them now. -->
+          <section class="twitch-panel" id="twitch-panel" data-state="off" aria-labelledby="twitch-heading">
+            <header class="twitch-head">
+              <h2 id="twitch-heading">Twitch</h2>
+              <a class="twitch-channel" id="twitch-channel" target="_blank" rel="noopener" hidden></a>
+              <p class="twitch-error" id="twitch-error" role="alert" hidden></p>
             </header>
-            <div class="timer-clock timer-face" id="timer-clock" role="timer" aria-label="Timer"></div>
-            <div class="timer-foot">
-            <div class="timer-controls">
-              <button type="button" id="timer-start" class="btn timer-btn go" disabled>Start</button>
-              <button type="button" id="timer-pause" class="btn timer-btn hold" hidden>Pause</button>
-              <button type="button" id="timer-resume" class="btn timer-btn go" hidden>Resume</button>
-              <button type="button" id="timer-finish" class="btn timer-btn finish" hidden><svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="flag-pole" d="M5 3v18"/><rect class="flag-cloth" x="6" y="4" width="14" height="9"/><rect x="6.0" y="4" width="3.5" height="3"/><rect x="13.0" y="4" width="3.5" height="3"/><rect x="9.5" y="7" width="3.5" height="3"/><rect x="16.5" y="7" width="3.5" height="3"/><rect x="6.0" y="10" width="3.5" height="3"/><rect x="13.0" y="10" width="3.5" height="3"/></svg>Finish</button>
-              <button type="button" id="timer-unfinish" class="btn timer-btn" hidden>Undo finish</button>
-              <button type="button" id="timer-reset" class="btn timer-btn stop" disabled>Reset</button>
+            <div class="twitch-reminder" id="twitch-reminder" role="status" hidden>
+              <p id="twitch-reminder-text"></p>
+              <button type="button" id="twitch-dismiss" class="btn small">Dismiss</button>
             </div>
-            <button type="button" id="timer-race" class="race-toggle" aria-pressed="false" hidden>Race Mode</button>
+            <p class="twitch-off" id="twitch-off">Not connected. Connect the channel's account in <a href="#settings" data-goto="settings" data-section="set-twitch">Settings</a> to change the stream title and category here.</p>
+            <form class="twitch-form" id="twitch-form" autocomplete="off" novalidate hidden>
+              <label class="twitch-title">Stream title
+                <input name="title" maxlength="140">
+                <small class="twitch-count" id="twitch-count" aria-live="polite"></small>
+              </label>
+              <div class="twitch-category">
+                <label for="twitch-category">Category</label>
+                <div class="combo">
+                  <img class="combo-art" id="twitch-art" alt="" hidden>
+                  <input id="twitch-category" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="twitch-results" placeholder="Search Twitch categories">
+                  <ul class="combo-list" id="twitch-results" role="listbox" aria-label="Twitch categories" hidden></ul>
+                </div>
+                <small class="twitch-hint" id="twitch-category-hint"></small>
+              </div>
+              <div class="twitch-actions">
+                <button type="button" id="twitch-fill" class="btn">Use Live Segment</button>
+                <button type="button" id="twitch-revert" class="btn" disabled>Revert</button>
+                <button type="submit" id="twitch-update" class="btn twitch-btn" disabled>Update Twitch</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- The broadcast graphics at a glance: the donation total, and a warning while a test amount is on stream. -->
+          <section class="on-stream" aria-labelledby="on-stream-title">
+            <header class="on-stream-head">
+              <h2 id="on-stream-title">On stream</h2>
+              <a href="#graphics/omnibar" data-goto="graphics" data-view="omnibar" class="text-link">Omnibar settings</a>
+            </header>
+            <div class="on-stream-total">
+              <span class="on-stream-amount" id="dash-total">$0</span>
+              <span class="on-stream-status gfx-total-status" id="dash-total-status"></span>
             </div>
-          </div>
-          <div class="runners" id="runners"></div>
-        </section>
+            <p class="gfx-test-state" id="dash-test" role="status" hidden>
+              <span id="dash-test-text"></span>
+              <button type="button" id="dash-test-clear" class="btn primary">Back to the real total</button>
+            </p>
+          </section>
+        </div>
       </div>
     </section>
 
-    <!-- Edit Segment tab -->
+    <!-- Segment tab -->
     <section id="tab-edit" class="panel" role="tabpanel" hidden>
       <form id="run-form" autocomplete="off">
         <section class="segment live" data-segment="current" aria-labelledby="live-title">
@@ -507,7 +525,7 @@
         <form id="schedule-form" class="schedule-settings setting-card" autocomplete="off" novalidate>
           <header class="card-head" id="set-horaro">
             <h2>Horaro schedule</h2>
-            <p>Import the run order from horaro.net. It's shown on Schedule, and Load as Next there fills Edit Segment's Next Segment and Future runs from it.</p>
+            <p>Import the run order from horaro.net. It's shown on Schedule, and Load as Next there fills the Segment tab's Next Segment and Future runs from it.</p>
           </header>
           <div class="horaro-source">
             <label>Schedule address<input name="url" placeholder="https://horaro.net/magfast/2027" spellcheck="false"></label>

@@ -1,5 +1,5 @@
 // Imports the run order from a Horaro schedule (horaro.net), keeps it up to date, and fills
-// Edit Segment's Next Segment and Future runs from it.
+// the Segment tab's Next Segment and Future runs from it.
 
 import {
   FUTURE_RUNS,
@@ -151,7 +151,7 @@ function secondsToEstimate(seconds) {
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/* ---------- Filling Edit Segment ---------- */
+/* ---------- Filling the Segment tab ---------- */
 
 // Puts item `index` in Next Segment and the runs after it in Future runs, and starts following.
 export function loadIntoLive(live, items, index, directory) {

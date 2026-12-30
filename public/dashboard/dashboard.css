@@ -1053,7 +1053,6 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 
 /* Twitch purple, deeper and bluer than the lavender used for Host/Interstitial. */
 .twitch-panel {
-  margin-bottom: 20px;
   padding: 14px 20px 16px;
   background: rgba(145, 70, 255, .09);
   border: 1px solid rgba(145, 70, 255, .6);
@@ -1096,14 +1095,18 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .twitch-channel:hover { color: var(--text); }
 .twitch-error { flex-basis: 100%; margin: 4px 0 0; font-size: .9rem; color: var(--fault); }
 .twitch-off { margin: 0; color: var(--muted); }
+/* Not connected: one line, heading and note side by side. */
+.twitch-panel[data-state="off"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 12px 20px; }
+.twitch-panel[data-state="off"] .twitch-head { margin-bottom: 0; }
 .twitch-off a { color: var(--twitch-light); }
 
 .twitch-form {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 12px;
   align-items: start;
 }
+.twitch-form .twitch-title { grid-column: 1 / -1; margin-bottom: 10px; }
 .twitch-form label { margin-bottom: 0; }
 .twitch-title { position: relative; }
 .twitch-count { align-self: flex-end; font-size: .8rem; color: var(--faint); }
@@ -1186,13 +1189,30 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 
 /* ---------- Dashboard tab ---------- */
 
-/* Live Segment on the left, the timer on the right. */
+/* The segments on the left; on the right, the timer, then Twitch and what's on stream. */
 .dash {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 20px;
   align-items: start;
 }
+.dash-right { display: grid; gap: 20px; min-width: 0; }
+
+/* The donation total as the Omnibar has it, and a warning while a test amount is on stream. */
+.on-stream {
+  padding: 14px 20px 18px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.on-stream-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-bottom: 6px; }
+.on-stream-head h2 { margin: 0; font-family: var(--display); font-size: 1.2rem; font-weight: 600; color: var(--muted); }
+.on-stream-head a { font-size: .9rem; }
+.on-stream-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.on-stream-amount { font-family: var(--display); font-size: 2.25rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.on-stream-amount[data-test="true"] { color: var(--warn); }
+.on-stream-total .on-stream-status { flex: 1 1 240px; margin: 0; }
+.on-stream .gfx-test-state { margin-top: 12px; }
 
 .dash-left { display: grid; gap: 0; min-width: 0; }
 
@@ -1346,7 +1366,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .race-toggle:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Buttons centred, Race Mode in the bottom-right corner. */
-.timer-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px; }
+.timer-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
 .timer-foot > .timer-controls { grid-column: 2; }
 .timer-foot > .race-toggle { grid-column: 3; justify-self: end; }
 
@@ -1473,7 +1493,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 }
 .sched-warnings { margin: 0 0 14px; padding: 10px 14px 10px 32px; color: var(--warn); border: 1px solid rgba(246, 180, 69, .4); border-radius: var(--radius-sm); }
 
-/* Whether Edit Segment is filled from this schedule. */
+/* Whether the Segment tab is filled from this schedule. */
 .sched-follow {
   display: flex;
   flex-wrap: wrap;
@@ -1535,7 +1555,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .sched-type[data-type="core"] { color: var(--core); }
 .sched-type[data-type="host"] { color: var(--host); }
 
-/* The rows in Edit Segment right now, labelled with where they are. */
+/* The rows on the Segment tab right now, labelled with where they are. */
 .sched-mark {
   display: inline-block;
   margin-left: 8px;
@@ -1864,9 +1884,6 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 @media (max-width: 1180px) {
   .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash { grid-template-columns: minmax(0, 1fr); }
-  .twitch-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .twitch-title { grid-column: 1 / -1; margin-bottom: 10px !important; }
-  .twitch-actions { justify-content: flex-end; }
   .segment-meta { grid-template-columns: minmax(0, 1fr) 150px; }
   .segment-meta .type-picker { grid-column: 1 / -1; max-width: 420px; }
   .future-row { grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1.5fr) 150px; padding: 10px 0 0; }

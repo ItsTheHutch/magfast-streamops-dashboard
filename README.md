@@ -9,7 +9,7 @@ What it does (✅ done, 🚧 planned):
 - ✅ Import performers from an Excel workbook, CSV or tab-separated file
 - ✅ Speedrun timer on the Dashboard, with a finish button per runner for races of up to 4, and an uploadable timer font
 - ✅ The timer as an OBS Browser source
-- ✅ Import the run order from Horaro, show it on Schedule, and fill Edit Segment from it
+- ✅ Import the run order from Horaro, show it on Schedule, and fill the Segment tab from it
 - ✅ Omnibar browser source: rotating logos, an info ticker, the Tiltify donation total and milestone celebrations
 - ✅ Broadcast themes: each year's look as a theme, with colors, fonts and icons changeable on the Graphics tab
 - 🚧 Scene graphics: Intro, Outro, Host, 16:9 and 4:3 Game, Race, Donations & Dragons, Juggleshow, Coming up next, Child's Play Info
@@ -47,8 +47,8 @@ The defaults live in `config/config.example.json`. To change any of them, copy t
 
 **Dashboard tab.** Opens by default. On the left is the saved Live Segment, meaning what's on stream rather than unsaved edits, with a compact list of its performers (only the slots that are filled in). The saved Next Segment is shown the same way underneath. On the right is the speedrun timer.
 
-- **Promoting from the Dashboard:** tick **Next Segment is ready to go live** to enable **Move to Live**. It does the same as the button on Edit Segment: it saves straight away, the first future run moves up into Next Segment, and **Undo move** works from either tab. Afterwards the checkbox clears.
-- **When the checkbox is unavailable:** it's disabled, with the reason shown, while Edit Segment has unsaved changes or Next Segment isn't ready. A tick clears if Next Segment changes after you ticked it.
+- **Promoting from the Dashboard:** tick **Next Segment is ready to go live** to enable **Move to Live**. It does the same as the button on the Segment tab: it saves straight away, the first future run moves up into Next Segment, and **Undo move** works from either tab. Afterwards the checkbox clears.
+- **When the checkbox is unavailable:** it's disabled, with the reason shown, while the Segment tab has unsaved changes or Next Segment isn't ready. A tick clears if Next Segment changes after you ticked it.
 
 - **Timer controls:** **Start**, **Pause**, **Resume** and **Reset**. Reset asks first.
 - **Finishing a run:** the timer's own **Finish** button stops it, and **Undo finish** carries on as though it never stopped.
@@ -57,14 +57,16 @@ The defaults live in `config/config.example.json`. To change any of them, copy t
 - **Shared and saved:** every open dashboard shows the same timer, and it's saved in `data/state.json`, so it survives a server restart.
 - **Moving to a new segment** doesn't reset the timer. Reset it when the next run starts.
 
-**Twitch (top of the Dashboard).** Shows the channel's current stream title and category as Twitch has them, checked every minute.
+**Twitch (on the Dashboard, under the timer).** Shows the channel's current stream title and category as Twitch has them, checked every minute. Until the channel's account is connected, it's a single line pointing to Settings.
 
 - **Changing them:** edit the title (up to 140 characters), search for a category and pick it from the list, and click **Update Twitch**. Clear the category box to remove the category.
 - **Use Live Segment:** fills the title from the Live Segment using the title template in Settings, tagging performers as `@` and their social handle. For a Core Content segment it also looks up the game as the category.
-- **Reminder:** when the Live Segment changes in a way a title could show (name, category, estimate, type, or performers and their socials), the box turns amber and asks you to update Twitch. This happens whether the change was saved from Edit Segment or moved to Live from the Dashboard. It clears when you click **Update Twitch** or **Dismiss**.
+- **Reminder:** when the Live Segment changes in a way a title could show (name, category, estimate, type, or performers and their socials), the box turns amber and asks you to update Twitch. This happens whether the change was saved from the Segment tab or moved to Live from the Dashboard. It clears when you click **Update Twitch** or **Dismiss**.
 - **Before it works:** connect the channel's account in Settings.
 
-**Edit Segment tab.** The tab has three parts:
+**On stream (on the Dashboard, under Twitch).** The donation total as the Omnibar shows it, and whether Tiltify is being read. While a test amount is on stream, the amount turns amber and a warning says so, with **Back to the real total**. **Omnibar settings** opens the Graphics tab.
+
+**Segment tab.** The tab has three parts:
 
 - **Live Segment** is what's on stream now.
 - **Next Segment** is where you set up the next segment while the live one runs.
@@ -91,9 +93,9 @@ Typing or picking a name that's in the performer directory fills in that perform
 **Schedule tab.** Shows the imported Horaro schedule, grouped by day.
 
 - **Top of the page:** when the schedule was last checked, when it last changed on Horaro, and when the next check is. **Refresh schedule** checks straight away. If a check fails, the last good copy stays on screen with the error above it.
-- **Cancelled runs** (names containing `[CANCELLED]`) are struck through and skipped when Edit Segment is filled.
-- **Load as Next** on a run puts it in Next Segment and the four runs after it in Future runs, saved straight away. From then on Edit Segment follows the schedule.
-- **While following:** moving a segment to Live pulls the next run into the last Future runs row. When Horaro changes, Next Segment and Future runs rows you haven't edited by hand update. Rows you've edited are kept, and the Live Segment is never changed. The rows in Edit Segment are marked Live, Next and Future run 1–4.
+- **Cancelled runs** (names containing `[CANCELLED]`) are struck through and skipped when the Segment tab is filled.
+- **Load as Next** on a run puts it in Next Segment and the four runs after it in Future runs, saved straight away. From then on the Segment tab follows the schedule.
+- **While following:** moving a segment to Live pulls the next run into the last Future runs row. When Horaro changes, Next Segment and Future runs rows you haven't edited by hand update. Rows you've edited are kept, and the Live Segment is never changed. The rows on the Segment tab are marked Live, Next and Future run 1–4.
 - **Stop following** leaves the rows as they are.
 
 **Performers tab.** Add, edit and delete directory entries. Handles can be pasted as `@name` or as a full profile URL; they're cleaned up to just the handle. The stream title tags each performer with their social handle, whatever the platform, unless it's a link such as a website. While the directory is empty, the tab offers a spreadsheet import instead, with **Add a performer by hand** for adding one at a time.
@@ -117,7 +119,7 @@ Before anything is saved, a preview lists every row as **New**, **Updates pronou
 - **Categories:** an option removes the `Speedrun - ` and `Interstitial - ` prefixes from categories.
 - **Checks:** how often to check for changes, every 5 minutes by default.
 - **Where it's kept:** the last imported schedule is saved in `data/schedule.json`, so it's still there after a restart or without internet.
-- **Reset schedule data** (red) deletes the imported schedule and puts these settings back to their defaults. Edit Segment stops following the schedule but keeps its rows.
+- **Reset schedule data** (red) deletes the imported schedule and puts these settings back to their defaults. The Segment tab stops following the schedule but keeps its rows.
 
 **Settings tab: Twitch.**
 
@@ -187,7 +189,7 @@ How it works:
 - **Replies:** `200` when an action worked, `409` when the timer can't do it right now (with the reason), and `403` for a wrong key.
 - **The key:** it stops other websites from triggering these. It's kept in `data/settings.json`, and **Generate new key** in Settings replaces it, as does the NUCLEAR RESET.
 
-**Settings tab: OBS text files.** Sets where each OBS text file is written, grouped the same way as Edit Segment.
+**Settings tab: OBS text files.** Sets where each OBS text file is written, grouped the same way as the Segment tab.
 
 - **Output folder:** leave it blank to use `outputDir` from the config.
 - **File locations:** each field's location can be a file name, a path relative to the output folder, or a full path, and must end in `.txt`. Fields that repeat per performer or future run use `{n}` for the number.

@@ -142,7 +142,7 @@ test('a timer font can be uploaded, served and removed', async (t) => {
   assert.equal((await fetch(`http://127.0.0.1:${port}/fonts/timer`)).status, 404);
 });
 
-test('the Horaro schedule is imported (hidden key kept across the redirect) and can fill Edit Segment', async (t) => {
+test('the Horaro schedule is imported (hidden key kept across the redirect) and can fill the Segment tab', async (t) => {
   const fixture = fs.readFileSync(new URL('./fixtures/horaro-magfast-2026.json', import.meta.url), 'utf8');
   const seen = [];
   const horaro = http.createServer((req, res) => {
