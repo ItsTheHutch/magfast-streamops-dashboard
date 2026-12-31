@@ -230,6 +230,7 @@
               <span role="columnheader">Segment</span>
               <span role="columnheader">Performers</span>
               <span role="columnheader">Estimate</span>
+              <span role="columnheader">Duration</span>
               <span role="columnheader">Type</span>
               <span role="columnheader"><span class="sr-only">Actions</span></span>
             </div>
@@ -534,14 +535,17 @@
           <fieldset class="schedule-columns">
             <legend>Which Horaro column holds each field</legend>
             <div class="schedule-columns-grid">
+              <label>Start <small>Optional</small><input name="col-start" list="horaro-columns" placeholder="When"></label>
               <label>Segment name<input name="col-name" list="horaro-columns"></label>
               <label>Category<input name="col-category" list="horaro-columns"></label>
               <label>Performers<input name="col-performers" list="horaro-columns"></label>
-              <label>Segment type<input name="col-type" list="horaro-columns"></label>
+              <label>Estimate <small>Optional</small><input name="col-estimate" list="horaro-columns" placeholder="Duration"></label>
+              <label>Segment type <small>Optional</small><input name="col-type" list="horaro-columns" placeholder="None"></label>
             </div>
+            <p class="schedule-columns-note">Leave Start blank to show Horaro's own start time (its When column). Leave Estimate blank to use Horaro's Duration, which includes setup. Leave Segment type blank if the schedule has no interstitials, and every run is Core Content.</p>
           </fieldset>
           <div class="horaro-rules">
-            <label>A segment is Host/Interstitial when its segment type column contains<input name="hostKeyword" placeholder="Interstitial"></label>
+            <label>A segment is Host/Interstitial when its segment type column contains <small id="host-keyword-note" hidden>Choose a Segment type column to use this.</small><input name="hostKeyword" placeholder="Interstitial"></label>
             <label class="interval">Check for changes every<input type="number" name="intervalMinutes" min="1" max="60" step="1"> minutes</label>
           </div>
           <label class="check-row"><input type="checkbox" name="stripPrefixes"> <span id="strip-label">Remove "Speedrun - " and "Interstitial - " from the start of categories</span></label>

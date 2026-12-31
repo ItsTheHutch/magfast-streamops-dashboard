@@ -1167,7 +1167,7 @@ function renderSchedule() {
         heading.setAttribute('role', 'row');
         const text = document.createElement('span');
         text.setAttribute('role', 'columnheader');
-        text.setAttribute('aria-colspan', '6');
+        text.setAttribute('aria-colspan', '7');
         text.textContent = day;
         heading.append(text);
         group.append(heading);
@@ -1249,10 +1249,11 @@ function scheduleRow(item, mark) {
   }
 
   tr.append(
-    cell(item.scheduled ? timeFormat.format(item.scheduled) : '', 'sched-time'),
+    cell(item.start ?? (item.scheduled ? timeFormat.format(item.scheduled) : ''), 'sched-time'),
     segment,
     cell(item.performers, 'sched-performers'),
     cell(item.estimate, 'sched-estimate'),
+    cell(item.duration ?? '', 'sched-estimate sched-duration'),
     typeCell,
     actions,
   );
@@ -1324,7 +1325,7 @@ function writeScheduleForm(settings) {
   const el = scheduleForm.elements;
   el.url.value = settings.url;
   el.hiddenKey.value = settings.hiddenKey;
-  for (const key of ['name', 'category', 'performers', 'type']) el[`col-${key}`].value = settings.columns[key];
+  for (const key of ['name', 'category', 'performers', 'type', 'start', 'estimate']) el[`col-${key}`].value = settings.columns[key];
   el.hostKeyword.value = settings.hostKeyword;
   el.stripPrefixes.checked = settings.stripPrefixes;
   el.intervalMinutes.value = settings.intervalMinutes;
@@ -1336,7 +1337,14 @@ function readScheduleForm() {
   return {
     url: el.url.value,
     hiddenKey: el.hiddenKey.value,
-    columns: { name: el['col-name'].value, category: el['col-category'].value, performers: el['col-performers'].value, type: el['col-type'].value },
+    columns: {
+      name: el['col-name'].value,
+      category: el['col-category'].value,
+      performers: el['col-performers'].value,
+      type: el['col-type'].value,
+      start: el['col-start'].value,
+      estimate: el['col-estimate'].value,
+    },
     hostKeyword: el.hostKeyword.value,
     stripPrefixes: el.stripPrefixes.checked,
     intervalMinutes: Number(el.intervalMinutes.value),
@@ -1344,6 +1352,10 @@ function readScheduleForm() {
 }
 
 function refreshStripLabel() {
+  // The keyword only means something when there's a segment type column to look in.
+  const noType = !scheduleForm.elements['col-type'].value.trim();
+  scheduleForm.elements.hostKeyword.disabled = noType;
+  $('#host-keyword-note').hidden = !noType;
   const keyword = scheduleForm.elements.hostKeyword.value.trim();
   $('#strip-label').textContent = `Remove "Speedrun - "${keyword ? ` and "${keyword} - "` : ''} from the start of categories`;
 }

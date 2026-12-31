@@ -114,8 +114,11 @@ Before anything is saved, a preview lists every row as **New**, **Updates pronou
 **Settings tab: Horaro schedule.**
 
 - **Address and hidden key:** the schedule's address, like `https://horaro.net/magfast/2027`, and the hidden-column key if the schedule has hidden columns.
-- **Columns:** which Horaro column holds the segment name, category, performers and segment type.
-- **Segment type:** a segment is Host/Interstitial when its segment type column contains a word you choose, `Interstitial` by default, and Core Content otherwise.
+- **Columns:** which Horaro column holds the start time, segment name, category, performers, estimate and segment type.
+- **Start (optional):** left blank (or set to `When`), the Schedule's Start column shows Horaro's own start time. Name another column to show its text instead. Days are still grouped by Horaro's start time.
+- **Estimate (optional):** the run estimate, from the `Estimate` column by default. It's what Next Segment and Future runs get. Left blank, or if the schedule has no such column, Horaro's Duration is used instead.
+- **Duration:** the Schedule tab also shows Horaro's own length for each item, which is the run plus its setup.
+- **Segment type (optional):** left blank, every run is Core Content. With a column chosen, a segment is Host/Interstitial when that column contains a word you choose, `Interstitial` by default, and Core Content otherwise.
 - **Categories:** an option removes the `Speedrun - ` and `Interstitial - ` prefixes from categories.
 - **Checks:** how often to check for changes, every 5 minutes by default.
 - **Where it's kept:** the last imported schedule is saved in `data/schedule.json`, so it's still there after a restart or without internet.

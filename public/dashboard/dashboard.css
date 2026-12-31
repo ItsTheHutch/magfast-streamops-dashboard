@@ -1514,10 +1514,10 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 /* overflow: clip rounds the corners without making a scroll box, which would stop rows sticking. */
 .sched-scroll { overflow: clip; border: 1px solid var(--line); border-radius: var(--radius); }
 /* Every row shares one column layout, so the grid lines up like a table. */
-.sched-table { min-width: 760px; }
+.sched-table { min-width: 800px; }
 .sched-cols, .sched-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 2.4fr) minmax(0, 1.6fr) 90px 140px 140px;
+  grid-template-columns: 96px minmax(0, 2.2fr) minmax(0, 1.8fr) 84px 84px 116px 124px;
 }
 .sched-cols > *, .sched-row > *, .sched-day > * { padding: 10px 12px; }
 
@@ -1545,7 +1545,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .sched-day > * { display: block; padding-top: 14px; }
 .sched-row > * { border-bottom: 1px solid rgba(55, 58, 64, .6); }
 .sched-time, .sched-estimate { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sched-time { color: var(--muted); }
+.sched-time, .sched-duration { color: var(--muted); }
 
 .sched-name { font-weight: 600; }
 .sched-category { display: block; font-size: .875rem; color: var(--muted); }
@@ -1644,7 +1644,9 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .schedule-settings legend { font-family: var(--body); font-size: .875rem; font-weight: 500; color: var(--muted); }
 .schedule-columns { margin: 4px 0 6px; }
 .schedule-columns legend { margin-bottom: 8px; }
-.schedule-columns-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
+.schedule-columns-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 12px; align-items: end; }
+.schedule-columns-note { margin: 2px 0 10px; font-size: .8rem; color: var(--faint); }
+.horaro-rules input:disabled { opacity: .45; cursor: not-allowed; }
 .check-row { flex-direction: row; align-items: center; gap: 10px; color: var(--text); cursor: pointer; }
 .check-row input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .interval { flex-direction: row; align-items: center; gap: 10px; color: var(--text); }
