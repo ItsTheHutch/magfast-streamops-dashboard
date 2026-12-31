@@ -108,6 +108,24 @@
   transition: opacity .3s ease, transform .3s ease;
 }
 .ob-label:empty { display: none; }
+/* The title, with how long until the run starts under it ("IN 25 MIN") for upcoming runs. */
+.ob-label-box {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.15;
+  transition: opacity .3s ease, transform .3s ease;
+}
+.ob-when {
+  font-family: var(--g-font-body);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  color: rgba(var(--g-text-rgb), .8);
+}
+.ob-when:empty { display: none; }
 .ob-window { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* A line slid left to show its end fades out at the left edge instead of being cut. */
 .ob-window[data-slid="true"] {
@@ -158,7 +176,7 @@
 .ob-ticker[data-leaving] .ob-text,
 .ob-ticker[data-leaving] .ob-progress,
 .ob-ticker[data-leaving] .ob-next { opacity: 0; }
-.ob-ticker[data-leaving][data-new-label] .ob-label { opacity: 0; transform: translateY(-8px); }
+.ob-ticker[data-leaving][data-new-label] .ob-label-box { opacity: 0; transform: translateY(-8px); }
 
 @keyframes ob-bob {
   from { transform: translateY(-3px); }

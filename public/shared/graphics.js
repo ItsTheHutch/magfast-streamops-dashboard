@@ -2,6 +2,7 @@
 // editable parts, the Omnibar's settings, and what the ticker shows.
 
 import { cleanText } from './model.js';
+import { timerElapsed } from './timer.js';
 
 // The colors a theme can change. Graphics use them as --g-<key>.
 export const COLOR_ROLES = [
@@ -28,8 +29,6 @@ export const ICON_ROLES = [
 // Used where a theme doesn't give its own.
 export const DEFAULT_LABELS = {
   message: '',
-  next: 'Up next',
-  later: 'Coming up',
   incentive: 'Incentive',
   poll: 'Bid war',
 };
@@ -91,6 +90,10 @@ export function defaultOmnibar() {
   return {
     messages: [],
     showUpcoming: true,
+    nextTitle: 'UP NEXT',         // above Next Segment in the ticker
+    laterTitle: 'COMING LATER',   // above each of the Future runs
+    showCountdown: true,          // "IN 25 MIN" under the title
+    countdownFrom: 'timer',       // 'timer' (follows the event) or 'horaro' (the schedule's start times)
     showIncentives: true,
     itemSeconds: 12,
     scrollSpeed: SCROLL_SPEED.default,
@@ -125,6 +128,10 @@ export function normalizeOmnibar(raw) {
   return {
     messages,
     showUpcoming: r.showUpcoming === undefined ? d.showUpcoming : r.showUpcoming !== false,
+    nextTitle: r.nextTitle === undefined ? d.nextTitle : cleanText(r.nextTitle, 40),
+    laterTitle: r.laterTitle === undefined ? d.laterTitle : cleanText(r.laterTitle, 40),
+    showCountdown: r.showCountdown === undefined ? d.showCountdown : r.showCountdown !== false,
+    countdownFrom: COUNTDOWN_SOURCES.some((s) => s.key === r.countdownFrom) ? r.countdownFrom : d.countdownFrom,
     showIncentives: r.showIncentives === undefined ? d.showIncentives : r.showIncentives !== false,
     itemSeconds: Math.round(clampNumber(r.itemSeconds, 4, 60, d.itemSeconds)),
     scrollSpeed: Math.round(clampNumber(r.scrollSpeed, SCROLL_SPEED.min, SCROLL_SPEED.max, d.scrollSpeed)),
@@ -175,7 +182,8 @@ export function describeRun(run) {
   ].filter(Boolean).join(' ');
 }
 
-// What the ticker shows, as { key, kind, label, text, progress? }. Each kind takes turns
+// What the ticker shows, as { key, kind, label, text, progress?, slot? }. A run's slot is 'next'
+// or its Future runs row (0-3), for its countdown (see upcomingStarts). Each kind takes turns
 // (a message, then a run, then an incentive, then a message…) so none crowds out the others.
 export function tickerItems({ omnibar, live, incentives = [], labels = {}, currency = 'USD' }) {
   const label = { ...DEFAULT_LABELS, ...labels };
@@ -183,9 +191,9 @@ export function tickerItems({ omnibar, live, incentives = [], labels = {}, curre
 
   const runs = [];
   if (omnibar.showUpcoming && live) {
-    if (live.next?.name) runs.push({ key: 'run:next', kind: 'next', label: label.next, text: describeRun(live.next) });
-    (live.future ?? []).filter((r) => r.name).forEach((run, i) => {
-      runs.push({ key: `run:${i}`, kind: 'later', label: label.later, text: describeRun(run) });
+    if (live.next?.name) runs.push({ key: 'run:next', kind: 'next', label: omnibar.nextTitle, text: describeRun(live.next), slot: 'next' });
+    (live.future ?? []).forEach((run, i) => {
+      if (run.name) runs.push({ key: `run:${i}`, kind: 'later', label: omnibar.laterTitle, text: describeRun(run), slot: i });
     });
   }
 
@@ -217,4 +225,79 @@ export function tickerItems({ omnibar, live, incentives = [], labels = {}, curre
 export function crossedMilestones(milestones, before, after) {
   if (!(after > before)) return [];
   return milestones.filter((m) => !m.reached && m.amount > before && m.amount <= after);
+}
+
+/* ---------- How long until each upcoming run ---------- */
+
+export const COUNTDOWN_SOURCES = [
+  { key: 'timer', label: 'The timer' },
+  { key: 'horaro', label: 'Horaro\'s start times' },
+];
+
+// "1:30:00" to milliseconds, or null.
+function estimateMs(text) {
+  const parts = String(text ?? '').split(':').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  const ms = ((parts[0] * 60 + parts[1]) * 60 + parts[2]) * 1000;
+  return ms > 0 ? ms : null;
+}
+
+const runKey = (run) => [run.name, run.category].join('|').toLowerCase();
+
+// When Next Segment and each Future runs row start, as times in ms (or null where it can't be
+// worked out): { next, future: [4] }.
+//
+// From the timer: the Live Segment started when its timer did (allowing for pauses), and each
+// segment takes its Horaro Duration (the run plus its setup), or its estimate if it isn't in the
+// schedule. So the times follow the event running ahead or behind. Until the timer has been
+// started, or if a segment's length isn't known, Horaro's start times are used instead.
+// From Horaro: each run's start time in the imported schedule.
+export function upcomingStarts({ live, timer, items = [], from = 'timer', now = Date.now() }) {
+  const segments = [live?.current, live?.next, ...(live?.future ?? [])];
+  // Each segment's schedule item: the one with its name and category nearest where it should be.
+  const anchor = live?.schedule?.nextIndex ?? 0;
+  let near = anchor - 1;
+  const matched = segments.map((segment) => {
+    if (!segment?.name) return null;
+    const key = runKey(segment);
+    let best = null;
+    items.forEach((item, i) => {
+      if (runKey(item) === key && (best === null || Math.abs(i - near) < Math.abs(best - near))) best = i;
+    });
+    near = (best ?? near) + 1;
+    return best === null ? null : items[best];
+  });
+  const scheduled = matched.map((item) => (Number.isFinite(item?.scheduled) ? item.scheduled : null));
+  const fromHoraro = () => ({ next: scheduled[1], future: scheduled.slice(2) });
+  if (from === 'horaro') return fromHoraro();
+
+  const elapsed = timer ? timerElapsed(timer, now) : 0;
+  if (!timer || (timer.status === 'stopped' && elapsed === 0)) return fromHoraro();
+  const started = timer.status === 'finished' && timer.stoppedAt !== null ? timer.stoppedAt - timer.banked : now - elapsed;
+  const lengths = segments.map((segment, i) => (segment?.name ? estimateMs(matched[i]?.duration) ?? estimateMs(segment.estimate) : null));
+  if (lengths[0] === null) return fromHoraro();
+
+  // Empty Future runs rows are skipped over; a row whose length isn't known stops the chain.
+  const starts = [];
+  let at = started + lengths[0];
+  for (let i = 1; i < segments.length; i++) {
+    if (!segments[i]?.name) { starts.push(null); continue; }
+    starts.push(at);
+    at = at === null || lengths[i] === null ? null : at + lengths[i];
+  }
+  return { next: starts[0], future: starts.slice(1) };
+}
+
+// "IN 25 MIN", "IN 1 HR 20 MIN", "IN 3 DAYS" from a day away, or "STARTING SOON" in the last
+// half minute and once it's due.
+export function formatCountdown(ms) {
+  if (ms === null || !Number.isFinite(ms)) return '';
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 1) return 'STARTING SOON';
+  if (minutes >= 24 * 60) {
+    const days = Math.round(minutes / (24 * 60));
+    return `IN ${days} DAY${days === 1 ? '' : 'S'}`;
+  }
+  const hours = Math.floor(minutes / 60);
+  return `IN ${[hours && `${hours} HR`, minutes % 60 && `${minutes % 60} MIN`].filter(Boolean).join(' ')}`;
 }

@@ -1946,6 +1946,15 @@ function renderGraphics() {
   if (document.activeElement !== $('#gfx-total-label')) $('#gfx-total-label').value = omnibar.totalLabel;
   if (document.activeElement !== $('#gfx-celebrate-title')) $('#gfx-celebrate-title').value = omnibar.celebrateTitle;
   $('#gfx-show-upcoming').checked = omnibar.showUpcoming;
+  if (document.activeElement !== $('#gfx-next-title')) $('#gfx-next-title').value = omnibar.nextTitle;
+  if (document.activeElement !== $('#gfx-later-title')) $('#gfx-later-title').value = omnibar.laterTitle;
+  $('#gfx-show-countdown').checked = omnibar.showCountdown;
+  $('#gfx-countdown-from').value = omnibar.countdownFrom;
+  $('#gfx-upcoming').disabled = !omnibar.showUpcoming;
+  $('#gfx-countdown-from').disabled = !omnibar.showCountdown;
+  $('#gfx-countdown-note').textContent = omnibar.countdownFrom === 'timer'
+    ? 'Adds up each segment\'s Horaro Duration (run and setup) from when the Live Segment\'s timer started. Until the timer starts, Horaro\'s start times are used.'
+    : 'Counts down to each run\'s start time on Horaro, so it doesn\'t follow the event running ahead or behind.';
   $('#gfx-show-incentives').checked = omnibar.showIncentives;
   if (document.activeElement !== $('#gfx-item-seconds')) $('#gfx-item-seconds').value = omnibar.itemSeconds;
   if (document.activeElement !== $('#gfx-logo-seconds')) $('#gfx-logo-seconds').value = omnibar.logoSeconds;
@@ -2012,6 +2021,10 @@ $('#gfx-message-add').addEventListener('submit', (e) => {
 });
 
 $('#gfx-show-upcoming').addEventListener('change', (e) => saveOmnibar({ showUpcoming: e.target.checked }));
+$('#gfx-next-title').addEventListener('change', (e) => saveOmnibar({ nextTitle: e.target.value }));
+$('#gfx-later-title').addEventListener('change', (e) => saveOmnibar({ laterTitle: e.target.value }));
+$('#gfx-show-countdown').addEventListener('change', (e) => saveOmnibar({ showCountdown: e.target.checked }));
+$('#gfx-countdown-from').addEventListener('change', (e) => saveOmnibar({ countdownFrom: e.target.value }));
 $('#gfx-show-incentives').addEventListener('change', (e) => saveOmnibar({ showIncentives: e.target.checked }));
 $('#gfx-item-seconds').addEventListener('change', (e) => saveOmnibar({ itemSeconds: Number(e.target.value) }));
 $('#gfx-logo-seconds').addEventListener('change', (e) => saveOmnibar({ logoSeconds: Number(e.target.value) }));

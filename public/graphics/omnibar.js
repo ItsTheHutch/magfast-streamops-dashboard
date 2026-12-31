@@ -1,5 +1,5 @@
 import { on, onTheme } from './graphics.js';
-import { SCROLL_SPEED, formatMoney, tickerItems, totalIconFor } from '/shared/graphics.js';
+import { SCROLL_SPEED, formatCountdown, formatMoney, tickerItems, totalIconFor, upcomingStarts } from '/shared/graphics.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -9,6 +9,9 @@ let omnibar = null;
 let live = null;
 let tiltify = null;
 let totalIcons = [];
+let timer = null;
+let clockOffset = 0;   // the server's clock minus this one; the timer's times are the server's
+let scheduleItems = [];
 
 /* ---------- The bar's colors and separators ---------- */
 
@@ -76,6 +79,13 @@ function refreshItems() {
     currency: tiltify?.total?.currency,
   });
   if (!items.length) items = [{ key: 'idle', kind: 'idle', label: '', text: theme.event || '' }];
+  // A renamed title shows straight away on the item that's up.
+  const same = current && items.find((item) => item.key === current.key);
+  if (same && same.label !== current.label) {
+    current.label = same.label;
+    $('ticker-label').textContent = same.label;
+    renderCountdown();
+  }
   if (!current) nextItem();
 }
 
@@ -110,6 +120,7 @@ async function showItem(item) {
   delete ticker.dataset.done;
   ticker.dataset.kind = item.kind;
   label.textContent = item.label;
+  renderCountdown();
 
   const progress = $('ticker-progress');
   progress.hidden = item.progress === undefined;
@@ -340,8 +351,10 @@ function renderTotal(total) {
   box.dataset.bump = '';
   const started = performance.now();
   const duration = 2400;
+  // A frame's timestamp is when the frame began, which can be a moment before `started`. Below 0,
+  // the easing would turn negative and the count would dip below where it started.
   const step = (now) => {
-    const t = Math.min(1, (now - started) / duration);
+    const t = Math.min(1, Math.max(0, (now - started) / duration));
     const eased = 1 - (1 - t) ** 3;
     setAmount(from + (value - from) * eased, currency);
     if (t < 1) countFrame = requestAnimationFrame(step);
@@ -447,6 +460,24 @@ async function playCelebrations() {
   nextItem();
 }
 
+/* ---------- How long until an upcoming run ---------- */
+
+// Under the title of an upcoming run: "IN 25 MIN". Worked out afresh each time, so it follows the
+// timer, and kept up to date while the run is showing.
+function renderCountdown() {
+  const when = $('ticker-when');
+  let text = '';
+  if (current?.slot !== undefined && omnibar?.showCountdown) {
+    const now = Date.now() + clockOffset;
+    const starts = upcomingStarts({ live, timer, items: scheduleItems, from: omnibar.countdownFrom, now });
+    const at = current.slot === 'next' ? starts.next : starts.future[current.slot];
+    text = at === null || at === undefined ? '' : formatCountdown(at - now);
+  }
+  if (when.textContent !== text) when.textContent = text;
+  $('ticker-label-box').hidden = !current?.label && !text;
+}
+setInterval(renderCountdown, 5000);
+
 /* ---------- Data ---------- */
 
 onTheme((next) => {
@@ -467,6 +498,7 @@ on('graphics', (state) => {
   }
   renderLogos(state.logos, omnibar.logoSeconds);
   renderLook(omnibar);
+  renderCountdown();
   totalIcons = state.totalIcons ?? [];
   if (theme && onScreen !== null) wantIcon(iconFor(onScreen));
   $('total-label').textContent = omnibar.totalLabel;
@@ -476,6 +508,18 @@ on('graphics', (state) => {
 on('live', (state) => {
   live = state;
   refreshItems();
+  renderCountdown();
+});
+
+on('timer', (state) => {
+  timer = state;
+  if (Number.isFinite(state.serverNow)) clockOffset = state.serverNow - Date.now();
+  renderCountdown();
+});
+
+on('schedule', (state) => {
+  scheduleItems = state.items ?? [];
+  renderCountdown();
 });
 
 on('tiltify', (state) => {

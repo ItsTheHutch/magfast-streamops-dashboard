@@ -347,6 +347,21 @@
             </form>
             <div class="gfx-options">
               <label class="check-row"><input type="checkbox" id="gfx-show-upcoming"> Upcoming runs, from Next Segment and Future runs</label>
+              <fieldset class="gfx-upcoming" id="gfx-upcoming">
+                <legend class="sr-only">Upcoming runs</legend>
+                <div class="gfx-upcoming-titles">
+                  <label>Next Segment's title<input id="gfx-next-title" maxlength="40" placeholder="UP NEXT"></label>
+                  <label>Future runs' title<input id="gfx-later-title" maxlength="40" placeholder="COMING LATER"></label>
+                </div>
+                <label class="check-row"><input type="checkbox" id="gfx-show-countdown"> How long until each run starts, under its title</label>
+                <label class="gfx-countdown-from">Count down from
+                  <select id="gfx-countdown-from">
+                    <option value="timer">The timer, so it follows the event running ahead or behind</option>
+                    <option value="horaro">Horaro's start times</option>
+                  </select>
+                  <small id="gfx-countdown-note"></small>
+                </label>
+              </fieldset>
               <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
               <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
               <label class="gfx-speed">Scroll speed <small>How fast a line too long for the bar slides along once it's written out to the edge.</small>

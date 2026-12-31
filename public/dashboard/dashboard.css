@@ -870,6 +870,13 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .gfx-cel-title { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .gfx-options { display: grid; gap: 4px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .gfx-options .check-row, .gfx-options .interval { margin-bottom: 8px; }
+/* The upcoming runs' own options sit under their checkbox, indented. */
+.gfx-upcoming { display: grid; gap: 4px; margin: -2px 0 12px 8px; padding: 2px 0 0 20px; border: 0; border-left: 2px solid var(--line); min-width: 0; }
+.gfx-upcoming:disabled { opacity: .5; }
+.gfx-upcoming-titles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.gfx-countdown-from select { width: 100%; }
+.gfx-countdown-from select:disabled { opacity: .5; cursor: not-allowed; }
+.gfx-countdown-from small { margin-top: 2px; }
 
 /* Logos: tiles in the order they're shown, on the Omnibar's own panel color. */
 .gfx-logos {
@@ -1920,6 +1927,7 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 }
 
 @media (max-width: 700px) {
+  .gfx-upcoming-titles { grid-template-columns: minmax(0, 1fr); }
   .topbar { flex-wrap: wrap; gap: 0 16px; padding: 8px 16px 0; }
   .brand { flex: 1; }
   .tabs { order: 3; flex-basis: 100%; justify-content: flex-start; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }

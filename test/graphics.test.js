@@ -9,8 +9,17 @@ import { createApp } from '../src/app.js';
 import { ROOT_DIR } from '../src/config.js';
 import { checkImageUpload, createGraphics, readPresets } from '../src/graphics.js';
 import { createTiltify, parseCampaign } from '../src/tiltify.js';
-import { crossedMilestones, formatMoney, normalizeOmnibar, tickerItems, totalIconFor } from '../public/shared/graphics.js';
+import {
+  crossedMilestones,
+  formatCountdown,
+  formatMoney,
+  normalizeOmnibar,
+  tickerItems,
+  totalIconFor,
+  upcomingStarts,
+} from '../public/shared/graphics.js';
 import { normalizeLive } from '../public/shared/model.js';
+import { emptyTimer } from '../public/shared/timer.js';
 
 const THEMES = path.join(ROOT_DIR, 'themes');
 const tempDir = (t) => {
@@ -41,7 +50,11 @@ test('the ticker takes turns between messages, upcoming runs and incentives', ()
     'Name the file: LINK $900, ZELDA $640',
     'Wind Waker by A, B & C',
   ]);
-  assert.deepEqual(items.map((i) => i.label).slice(0, 3), ['Hey! Listen!', 'Up next', 'Incentive']);
+  assert.deepEqual(items.map((i) => i.label).slice(0, 5), ['Hey! Listen!', 'UP NEXT', 'Incentive', 'Hey! Listen!', 'COMING LATER']);
+  assert.deepEqual(items.filter((i) => i.slot !== undefined).map((i) => i.slot), ['next', 0, 1]);
+
+  const renamed = tickerItems({ omnibar: { ...omnibar, nextTitle: 'Next!', laterTitle: '' }, live });
+  assert.deepEqual(renamed.filter((i) => i.slot !== undefined).map((i) => i.label), ['Next!', '', '']);
   assert.equal(items[2].progress, 0.736);
 
   const quiet = tickerItems({ omnibar: { ...omnibar, showUpcoming: false, showIncentives: false }, live, incentives });
@@ -452,4 +465,72 @@ test('the server celebrates a milestone when the total passes it, and serves upl
   // The graphics pages and theme files are served.
   assert.equal((await fetch(`http://127.0.0.1:${port}/graphics/omnibar`)).status, 200);
   assert.equal((await fetch(`http://127.0.0.1:${port}/themes/oot-2026/theme.css`)).status, 200);
+});
+
+test('upcoming run titles and the countdown are settings', () => {
+  const d = normalizeOmnibar({});
+  assert.equal(d.nextTitle, 'UP NEXT');
+  assert.equal(d.laterTitle, 'COMING LATER');
+  assert.equal(d.showCountdown, true);
+  assert.equal(d.countdownFrom, 'timer');
+  const o = normalizeOmnibar({ nextTitle: '  Next  ', laterTitle: '', showCountdown: false, countdownFrom: 'nope' });
+  assert.deepEqual([o.nextTitle, o.laterTitle, o.showCountdown, o.countdownFrom], ['Next', '', false, 'timer']);
+  assert.equal(normalizeOmnibar({ countdownFrom: 'horaro' }).countdownFrom, 'horaro');
+});
+
+test('the countdown reads in minutes', () => {
+  const min = 60_000;
+  assert.equal(formatCountdown(25 * min), 'IN 25 MIN');
+  assert.equal(formatCountdown(80 * min + 10_000), 'IN 1 HR 20 MIN');
+  assert.equal(formatCountdown(120 * min), 'IN 2 HR');
+  assert.equal(formatCountdown(23 * 60 * min + 59 * min), 'IN 23 HR 59 MIN');
+  assert.equal(formatCountdown(25 * 60 * min), 'IN 1 DAY');
+  assert.equal(formatCountdown(181 * 60 * min), 'IN 8 DAYS');
+  assert.equal(formatCountdown(40_000), 'IN 1 MIN');
+  assert.equal(formatCountdown(20_000), 'STARTING SOON');
+  assert.equal(formatCountdown(-5 * min), 'STARTING SOON');
+  assert.equal(formatCountdown(null), '');
+});
+
+test('upcoming runs start times follow the timer, or come from Horaro', () => {
+  const H = 3_600_000;
+  const T0 = Date.UTC(2027, 0, 7, 16);
+  // The schedule: each item's start and Duration (run plus setup).
+  const items = [
+    { name: 'Ocarina of Time', category: 'LIVE in Concert', duration: '3:00:00', scheduled: T0 },
+    { name: 'Halo 3', category: 'Easy difficulty', duration: '2:00:00', scheduled: T0 + 3 * H },
+    { name: 'A Link to the Past', category: 'Randomizer', duration: '3:00:00', scheduled: T0 + 5 * H },
+    { name: 'Juggle Show', category: '', duration: '1:00:00', scheduled: T0 + 8 * H },
+  ];
+  const live = normalizeLive({
+    current: { name: 'Ocarina of Time', category: 'LIVE in Concert', estimate: '2:30:00' },
+    next: { name: 'Halo 3', category: 'Easy difficulty', estimate: '1:30:00' },
+    future: [{ name: 'A Link to the Past', category: 'Randomizer' }, { name: '' }, { name: 'Juggle Show' }],
+    schedule: { nextIndex: 1, nextKey: 'x', imported: { next: null, future: [] } },
+  });
+
+  // Not started yet: Horaro's times.
+  const before = upcomingStarts({ live, timer: emptyTimer(), items, now: T0 });
+  assert.deepEqual(before, { next: T0 + 3 * H, future: [T0 + 5 * H, null, T0 + 8 * H, null] });
+
+  // Started 30 minutes late, and an hour in: everything moves back by those 30 minutes.
+  const start = T0 + 0.5 * H;
+  const running = { ...emptyTimer(), status: 'running', startedAt: start };
+  const now = start + H;
+  assert.deepEqual(upcomingStarts({ live, timer: running, items, now }), {
+    next: start + 3 * H, future: [start + 5 * H, null, start + 8 * H, null],
+  });
+  // A 10-minute pause pushes them back 10 minutes.
+  const paused = { ...emptyTimer(), status: 'paused', banked: H - 10 * 60_000 };
+  assert.equal(upcomingStarts({ live, timer: paused, items, now }).next, start + 10 * 60_000 + 3 * H);
+  // Finished at 2:30: the setup still counts, up to the Duration.
+  const finished = { ...emptyTimer(), status: 'finished', banked: 2.5 * H, stoppedAt: start + 2.5 * H };
+  assert.equal(upcomingStarts({ live, timer: finished, items, now: start + 2.6 * H }).next, start + 3 * H);
+  // Horaro's times when chosen, whatever the timer says.
+  assert.equal(upcomingStarts({ live, timer: running, items, from: 'horaro', now }).next, T0 + 3 * H);
+
+  // Without a schedule, the estimates are added up; a run with no estimate ends the chain.
+  const plain = upcomingStarts({ live, timer: running, items: [], now });
+  assert.equal(plain.next, start + 2.5 * H);
+  assert.deepEqual(plain.future, [start + 4 * H, null, null, null]);
 });
