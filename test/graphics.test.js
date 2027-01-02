@@ -53,6 +53,19 @@ test('the ticker takes turns between messages, upcoming runs and incentives', ()
   assert.deepEqual(items.map((i) => i.label).slice(0, 5), ['Hey! Listen!', 'UP NEXT', 'Incentive', 'Hey! Listen!', 'COMING LATER']);
   assert.deepEqual(items.filter((i) => i.slot !== undefined).map((i) => i.slot), ['next', 0, 1]);
 
+  // How many runs and incentives take part.
+  const fewer = tickerItems({ omnibar: { ...omnibar, upcomingCount: 2, incentiveCount: 1 }, live, incentives });
+  assert.deepEqual(fewer.filter((i) => i.slot !== undefined).map((i) => i.slot), ['next', 0]);
+  assert.deepEqual(fewer.filter((i) => i.kind === 'incentive' || i.kind === 'poll').map((i) => i.kind), ['incentive']);
+
+  // Messages: their own title, or the theme's; an image from `images`.
+  const titled = tickerItems({
+    omnibar: normalizeOmnibar({ messages: [{ id: 'a', title: 'Donate', text: 'x' }, { id: 'b', title: '', text: 'y' }, { id: 'c', text: 'z' }] }),
+    labels: { message: 'Hey! Listen!' },
+    images: { b: '/graphics-assets/message/b?v=1' },
+  });
+  assert.deepEqual(titled.map((i) => [i.label, i.image]), [['Donate', null], ['', '/graphics-assets/message/b?v=1'], ['Hey! Listen!', null]]);
+
   const renamed = tickerItems({ omnibar: { ...omnibar, nextTitle: 'Next!', laterTitle: '' }, live });
   assert.deepEqual(renamed.filter((i) => i.slot !== undefined).map((i) => i.label), ['Next!', '', '']);
   assert.equal(items[2].progress, 0.736);
@@ -69,7 +82,9 @@ test('Omnibar settings are cleaned up', () => {
     scrollSpeed: 5,
     milestones: [{ id: 'm2', amount: '20000' }, { id: 'm1', amount: 15000.555, message: 'x' }, { id: 'm3', amount: -5 }],
   });
-  assert.deepEqual(o.messages, [{ id: 'a', text: 'hi', on: true }]);
+  assert.deepEqual(o.messages, [{ id: 'a', title: null, text: 'hi', on: true }]);
+  // A title of its own, even an empty one, replaces the theme's.
+  assert.deepEqual(normalizeOmnibar({ messages: [{ id: 'a', title: '  Hey  ', text: 'x' }, { id: 'b', title: '', text: 'y' }] }).messages.map((m) => m.title), ['Hey', '']);
   assert.equal(o.itemSeconds, 4);
   assert.equal(o.logoSeconds, 120);
   assert.equal(o.scrollSpeed, 60);
@@ -107,6 +122,35 @@ test('the total\'s icon is the one with the highest amount the total has reached
   assert.equal(totalIconFor(icons, 19999).id, 'red');
   assert.equal(totalIconFor([...icons].reverse(), 25000).id, 'gold');
   assert.equal(totalIconFor([], 5), null);
+});
+
+test('a ticker message can have an image, which goes when the message is deleted', (t) => {
+  const dataDir = tempDir(t);
+  const graphics = createGraphics({ dataDir, themesDir: THEMES });
+  const png = fs.readFileSync(path.join(ROOT_DIR, 'public', 'dashboard', 'img', 'favicon-32.png'));
+  const svg = fs.readFileSync(path.join(THEMES, 'oot-2026', 'rupee.svg'));
+  graphics.saveOmnibar({ messages: [{ id: 'a', title: '', text: 'Donate!' }, { id: 'b', text: 'Hydrate!' }] });
+
+  assert.throws(() => graphics.setMessageImage('gone', 'x.png', png), /deleted/);
+  assert.throws(() => graphics.setMessageImage('a', 'x.png', svg), /isn't a valid \.png/);
+  graphics.setMessageImage('a', 'navi.png', png);
+  assert.match(graphics.status().messageImages.a, /^\/graphics-assets\/message\/a\?v=\d+$/);
+  const first = graphics.messageImageAsset('a').path;
+  graphics.setMessageImage('a', 'navi.svg', svg);
+  assert.equal(fs.existsSync(first), false, 'a replaced image is deleted');
+  assert.equal(graphics.messageImageAsset('a').contentType, 'image/svg+xml');
+
+  // Kept across a restart.
+  assert.ok(createGraphics({ dataDir, themesDir: THEMES }).status().messageImages.a);
+
+  graphics.setMessageImage('b', 'b.png', png);
+  graphics.removeMessageImage('b');
+  assert.equal(graphics.status().messageImages.b, undefined);
+
+  const file = graphics.messageImageAsset('a').path;
+  graphics.saveOmnibar({ messages: [{ id: 'b', text: 'Hydrate!' }] });
+  assert.deepEqual(graphics.status().messageImages, {});
+  assert.equal(fs.existsSync(file), false);
 });
 
 test('icons for ranges of totals are uploaded, re-ranged, replaced and deleted', (t) => {
@@ -462,6 +506,16 @@ test('the server celebrates a milestone when the total passes it, and serves upl
   assert.equal((await request('graphics:total-icons', { icons: [{ id: icon.id, from: 7500 }] })).ok, true);
   assert.equal((await request('graphics:total-icons', { icons: [{ id: 'gone', from: 1 }] })).ok, false);
 
+  // A ticker message's image: added, served and removed.
+  assert.equal((await request('graphics:omnibar', { messages: [{ id: 'msg', title: '', text: 'Donate!' }] })).ok, true);
+  const image = await fetch(`http://127.0.0.1:${port}/api/graphics/message-image/msg`, { method: 'PUT', headers: { 'X-Filename': 'navi.svg' }, body: svg });
+  assert.equal((await image.json()).ok, true);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/graphics-assets/message/msg`)).headers.get('content-type'), 'image/svg+xml');
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/graphics/message-image/msg`, { method: 'DELETE' })).status, 200);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/graphics-assets/message/msg`)).status, 404);
+  const orphan = await fetch(`http://127.0.0.1:${port}/api/graphics/message-image/nope`, { method: 'PUT', headers: { 'X-Filename': 'x.svg' }, body: svg });
+  assert.equal(orphan.status, 400);
+
   // The graphics pages and theme files are served.
   assert.equal((await fetch(`http://127.0.0.1:${port}/graphics/omnibar`)).status, 200);
   assert.equal((await fetch(`http://127.0.0.1:${port}/themes/oot-2026/theme.css`)).status, 200);
@@ -473,6 +527,12 @@ test('upcoming run titles and the countdown are settings', () => {
   assert.equal(d.laterTitle, 'COMING LATER');
   assert.equal(d.showCountdown, true);
   assert.equal(d.countdownFrom, 'timer');
+  assert.equal(d.countdownDays, false);
+  assert.equal(d.upcomingCount, 5);
+  assert.equal(d.incentiveCount, 0);
+  const counts = normalizeOmnibar({ upcomingCount: 9, incentiveCount: -3, countdownDays: true });
+  assert.deepEqual([counts.upcomingCount, counts.incentiveCount, counts.countdownDays], [5, 0, true]);
+  assert.equal(normalizeOmnibar({ upcomingCount: 0 }).upcomingCount, 1);
   const o = normalizeOmnibar({ nextTitle: '  Next  ', laterTitle: '', showCountdown: false, countdownFrom: 'nope' });
   assert.deepEqual([o.nextTitle, o.laterTitle, o.showCountdown, o.countdownFrom], ['Next', '', false, 'timer']);
   assert.equal(normalizeOmnibar({ countdownFrom: 'horaro' }).countdownFrom, 'horaro');
@@ -483,9 +543,13 @@ test('the countdown reads in minutes', () => {
   assert.equal(formatCountdown(25 * min), 'IN 25 MIN');
   assert.equal(formatCountdown(80 * min + 10_000), 'IN 1 HR 20 MIN');
   assert.equal(formatCountdown(120 * min), 'IN 2 HR');
-  assert.equal(formatCountdown(23 * 60 * min + 59 * min), 'IN 23 HR 59 MIN');
-  assert.equal(formatCountdown(25 * 60 * min), 'IN 1 DAY');
-  assert.equal(formatCountdown(181 * 60 * min), 'IN 8 DAYS');
+  assert.equal(formatCountdown(181 * 60 * min + 15 * min), 'IN 181 HR 15 MIN');
+  // With days.
+  const days = { days: true };
+  assert.equal(formatCountdown(30 * 60 * min + 15 * min, days), 'IN 1 DAY 6 HR 15 MIN');
+  assert.equal(formatCountdown(48 * 60 * min, days), 'IN 2 DAYS');
+  assert.equal(formatCountdown(49 * 60 * min + 5 * min, days), 'IN 2 DAYS 1 HR 5 MIN');
+  assert.equal(formatCountdown(25 * min, days), 'IN 25 MIN');
   assert.equal(formatCountdown(40_000), 'IN 1 MIN');
   assert.equal(formatCountdown(20_000), 'STARTING SOON');
   assert.equal(formatCountdown(-5 * min), 'STARTING SOON');

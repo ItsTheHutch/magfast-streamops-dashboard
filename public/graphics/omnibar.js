@@ -9,6 +9,7 @@ let omnibar = null;
 let live = null;
 let tiltify = null;
 let totalIcons = [];
+let messageImages = {};
 let timer = null;
 let clockOffset = 0;   // the server's clock minus this one; the timer's times are the server's
 let scheduleItems = [];
@@ -76,15 +77,16 @@ function refreshItems() {
     live,
     incentives: tiltify?.incentives ?? [],
     labels: theme.labels,
+    images: messageImages,
     currency: tiltify?.total?.currency,
   });
   if (!items.length) items = [{ key: 'idle', kind: 'idle', label: '', text: theme.event || '' }];
   // A renamed title shows straight away on the item that's up.
   const same = current && items.find((item) => item.key === current.key);
-  if (same && same.label !== current.label) {
+  if (same && (same.label !== current.label || same.image !== current.image)) {
     current.label = same.label;
-    $('ticker-label').textContent = same.label;
-    renderCountdown();
+    current.image = same.image;
+    renderHeading(current);
   }
   if (!current) nextItem();
 }
@@ -110,17 +112,15 @@ function itemTimeUp() {
 
 async function showItem(item) {
   const ticker = $('ticker');
-  const label = $('ticker-label');
   if (current) {
     ticker.dataset.leaving = '';
-    if (item.label !== label.textContent) ticker.dataset.newLabel = '';
+    if (item.label !== current.label || (item.image ?? null) !== (current.image ?? null)) ticker.dataset.newLabel = '';
     await wait(320);
   }
   current = item;
   delete ticker.dataset.done;
   ticker.dataset.kind = item.kind;
-  label.textContent = item.label;
-  renderCountdown();
+  renderHeading(item);
 
   const progress = $('ticker-progress');
   progress.hidden = item.progress === undefined;
@@ -460,6 +460,20 @@ async function playCelebrations() {
   nextItem();
 }
 
+// The image and title before the line.
+function renderHeading(item) {
+  const image = $('ticker-image');
+  if (item.image) {
+    if (image.getAttribute('src') !== item.image) image.src = item.image;
+    image.hidden = false;
+  } else {
+    image.hidden = true;
+    image.removeAttribute('src');
+  }
+  $('ticker-label').textContent = item.label ?? '';
+  renderCountdown();
+}
+
 /* ---------- How long until an upcoming run ---------- */
 
 // Under the title of an upcoming run: "IN 25 MIN". Worked out afresh each time, so it follows the
@@ -471,10 +485,11 @@ function renderCountdown() {
     const now = Date.now() + clockOffset;
     const starts = upcomingStarts({ live, timer, items: scheduleItems, from: omnibar.countdownFrom, now });
     const at = current.slot === 'next' ? starts.next : starts.future[current.slot];
-    text = at === null || at === undefined ? '' : formatCountdown(at - now);
+    text = at === null || at === undefined ? '' : formatCountdown(at - now, { days: omnibar.countdownDays });
   }
   if (when.textContent !== text) when.textContent = text;
   $('ticker-label-box').hidden = !current?.label && !text;
+  $('ticker-heading').hidden = $('ticker-label-box').hidden && $('ticker-image').hidden;
 }
 setInterval(renderCountdown, 5000);
 
@@ -500,6 +515,7 @@ on('graphics', (state) => {
   renderLook(omnibar);
   renderCountdown();
   totalIcons = state.totalIcons ?? [];
+  messageImages = state.messageImages ?? {};
   if (theme && onScreen !== null) wantIcon(iconFor(onScreen));
   $('total-label').textContent = omnibar.totalLabel;
   refreshItems();

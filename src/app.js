@@ -220,6 +220,7 @@ export function createApp(config) {
   app.put('/api/graphics/total-icon', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.addTotalIcon(name, bytes, req.query.from) })));
   app.put('/api/graphics/total-icon/:id', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.replaceTotalIcon(req.params.id, name, bytes) })));
   app.put('/api/graphics/icon/:role', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ icon: graphics.setIcon(req.params.role, name, bytes) })));
+  app.put('/api/graphics/message-image/:id', ...upload(MAX_IMAGE_BYTES, (req, name, bytes) => ({ image: graphics.setMessageImage(req.params.id, name, bytes) })));
   // Go back to the theme's own font or icon.
   const revert = (fn) => (req, res) => {
     try {
@@ -232,6 +233,7 @@ export function createApp(config) {
   };
   app.delete('/api/graphics/font/:role', revert(graphics.revertFont));
   app.delete('/api/graphics/icon/:role', revert(graphics.revertIcon));
+  app.delete('/api/graphics/message-image/:role', revert(graphics.removeMessageImage));
   app.use('/api/graphics', (err, req, res, next) => {
     const error = err.type === 'entity.too.large' ? 'That file is too big: images can be up to 5 MB, fonts up to 10 MB.' : err.message;
     res.status(err.status ?? 400).json({ ok: false, error });
@@ -247,6 +249,7 @@ export function createApp(config) {
   app.get('/graphics-assets/font/:role', (req, res) => sendAsset(res, graphics.fontAsset(req.params.role)));
   app.get('/graphics-assets/total/:id', (req, res) => sendAsset(res, graphics.totalIconAsset(req.params.id)));
   app.get('/graphics-assets/icon/:role', (req, res) => sendAsset(res, graphics.iconAsset(req.params.role)));
+  app.get('/graphics-assets/message/:id', (req, res) => sendAsset(res, graphics.messageImageAsset(req.params.id)));
 
   // Twitch sign-in: Settings links to /auth/twitch/start, which sends the operator to Twitch; Twitch
   // sends them back to /auth/twitch/callback. Either way they land on Settings with the result.

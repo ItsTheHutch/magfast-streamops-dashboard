@@ -122,6 +122,10 @@ export function createGraphics({ dataDir, themesDir }) {
     })
     .filter(Boolean)
     .sort((a, b) => a.from - b.from);
+  // Images shown before a ticker message's title: { id (the message's), name, ext, version }.
+  let messageImages = (Array.isArray(stored.messageImages) ? stored.messageImages : [])
+    .map((image) => normalizeUpload(image, IMAGE_TYPES))
+    .filter((image) => image?.id && omnibar.messages.some((m) => m.id === image.id));
   // Themes saved from Settings: { id, name, preset, colors, panelOpacity, fonts, icons }. Their
   // fonts and icons are copies, kept in data/graphics/themes/<id>/.
   let savedThemes = (Array.isArray(stored.savedThemes) ? stored.savedThemes : [])
@@ -135,7 +139,7 @@ export function createGraphics({ dataDir, themesDir }) {
     }))
     .filter((t) => t.id && t.name && presets.has(t.preset));
 
-  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, totalIcons, savedThemes });
+  const persist = () => writeJsonAtomic(file, { theme, ...uploads, logos, omnibar, totalIcons, messageImages, savedThemes });
   const savedTheme = () => savedThemes.find((t) => t.id === theme.saved) ?? null;
   const preset = () => presets.get(savedTheme()?.preset ?? theme.preset) ?? presets.get(firstPreset()) ?? null;
   const activeFile = (kind, role, ext) => path.join(uploadsDir, `${ASSETS[kind].prefix}-${role}.${ext}`);
@@ -221,6 +225,7 @@ export function createGraphics({ dataDir, themesDir }) {
   }
   const logoFile = (logo) => path.join(uploadsDir, `logo-${logo.id}.${logo.ext}`);
   const totalIconFile = (icon) => path.join(uploadsDir, `total-${icon.id}.${icon.ext}`);
+  const messageImageFile = (image) => path.join(uploadsDir, `message-${image.id}.${image.ext}`);
   const findTotalIcon = (id) => {
     const icon = totalIcons.find((i) => i.id === id);
     if (!icon) throw new Error('That icon was deleted.');
@@ -287,6 +292,8 @@ export function createGraphics({ dataDir, themesDir }) {
         },
         logos: logos.map((l) => ({ id: l.id, name: l.name, url: `/graphics-assets/logo/${l.id}?v=${l.version}` })),
         totalIcons: totalIcons.map((i) => ({ id: i.id, name: i.name, from: i.from, url: `/graphics-assets/total/${i.id}?v=${i.version}` })),
+        // Each ticker message's image address, by message id.
+        messageImages: Object.fromEntries(messageImages.map((i) => [i.id, `/graphics-assets/message/${i.id}?v=${i.version}`])),
         omnibar,
       };
     },
@@ -427,6 +434,32 @@ export function createGraphics({ dataDir, themesDir }) {
       return icon ? { path: totalIconFile(icon), contentType: IMAGE_TYPES[icon.ext].contentType } : null;
     },
 
+    // An image for a ticker message, shown before its title (or alone, with no title).
+    setMessageImage(id, fileName, bytes) {
+      if (!omnibar.messages.some((m) => m.id === id)) throw new Error('That message was deleted.');
+      const ext = checkImageUpload(fileName, bytes);
+      const old = messageImages.find((i) => i.id === id);
+      if (old) fs.rmSync(messageImageFile(old), { force: true });
+      const image = { id, name: path.basename(fileName).replace(/\.[^.]+$/, ''), ext, version: Date.now() };
+      writeUpload(messageImageFile(image), bytes);
+      messageImages = [...messageImages.filter((i) => i.id !== id), image];
+      persist();
+      return image;
+    },
+
+    removeMessageImage(id) {
+      const image = messageImages.find((i) => i.id === id);
+      if (!image) return;
+      fs.rmSync(messageImageFile(image), { force: true });
+      messageImages = messageImages.filter((i) => i.id !== id);
+      persist();
+    },
+
+    messageImageAsset(id) {
+      const image = messageImages.find((i) => i.id === id);
+      return image ? { path: messageImageFile(image), contentType: IMAGE_TYPES[image.ext].contentType } : null;
+    },
+
     // Saves the Omnibar settings. New milestones the total has already passed count as reached, so
     // adding last year's total mid-marathon doesn't celebrate it straight away.
     saveOmnibar(raw, total = null) {
@@ -437,6 +470,11 @@ export function createGraphics({ dataDir, themesDir }) {
         m.reached = unchanged ? before.reached : total !== null && total >= m.amount;
       }
       omnibar = next;
+      // A deleted message's image goes with it.
+      for (const image of messageImages.filter((i) => !omnibar.messages.some((m) => m.id === i.id))) {
+        fs.rmSync(messageImageFile(image), { force: true });
+      }
+      messageImages = messageImages.filter((i) => omnibar.messages.some((m) => m.id === i.id));
       persist();
       return omnibar;
     },
@@ -469,6 +507,7 @@ export function createGraphics({ dataDir, themesDir }) {
       uploads = readAssets({});
       logos = [];
       totalIcons = [];
+      messageImages = [];
       omnibar = normalizeOmnibar({});
       savedThemes = [];
       fs.rmSync(uploadsDir, { recursive: true, force: true });

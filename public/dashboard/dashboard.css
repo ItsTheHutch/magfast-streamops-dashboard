@@ -850,6 +850,13 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 .gfx-item input:not([type=checkbox]) { min-height: 38px; background: var(--panel); }
 .gfx-on { width: 20px; height: 20px; min-height: 0; margin: 0 4px; accent-color: var(--accent); }
 .gfx-message[data-off="true"] .gfx-text { color: var(--faint); text-decoration: line-through; }
+.gfx-message { grid-template-columns: auto minmax(110px, 170px) minmax(0, 1fr) repeat(3, auto); }
+.gfx-message[data-off="true"] .gfx-title { color: var(--faint); }
+/* The message's image goes under its title and text. */
+.gfx-message-image { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; }
+.gfx-message-image .theme-icon-preview { width: 40px; height: 40px; border-radius: 6px; }
+.gfx-message-image .theme-icon-preview img { width: 30px; height: 30px; }
+.gfx-add-title { width: 170px; flex: none; }
 .gfx-empty { padding: 14px; color: var(--muted); text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
 .btn.icon-btn { width: 38px; min-height: 38px; padding: 0; }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -873,6 +880,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 500; opacity: .65; }
 /* The upcoming runs' own options sit under their checkbox, indented. */
 .gfx-upcoming { display: grid; gap: 4px; margin: -2px 0 12px 8px; padding: 2px 0 0 20px; border: 0; border-left: 2px solid var(--line); min-width: 0; }
 .gfx-upcoming:disabled { opacity: .5; }
+.gfx-upcoming select { width: 100%; }
 .gfx-upcoming-titles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .gfx-countdown-from select { width: 100%; }
 .gfx-countdown-from select:disabled { opacity: .5; cursor: not-allowed; }
@@ -1928,6 +1936,10 @@ input.invalid { border-color: var(--fault); box-shadow: inset 4px 0 0 var(--faul
 
 @media (max-width: 700px) {
   .gfx-upcoming-titles { grid-template-columns: minmax(0, 1fr); }
+  .gfx-message { grid-template-columns: auto minmax(0, 1fr) repeat(3, auto); }
+  .gfx-message .gfx-title { grid-column: 2 / -1; }
+  .gfx-message .gfx-text { grid-column: 2; }
+  .gfx-message-image { grid-column: 2 / -1; }
   .topbar { flex-wrap: wrap; gap: 0 16px; padding: 8px 16px 0; }
   .brand { flex: 1; }
   .tabs { order: 3; flex-basis: 100%; justify-content: flex-start; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }

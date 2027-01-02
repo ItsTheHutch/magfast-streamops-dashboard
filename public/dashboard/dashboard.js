@@ -1950,6 +1950,14 @@ function renderGraphics() {
   if (document.activeElement !== $('#gfx-later-title')) $('#gfx-later-title').value = omnibar.laterTitle;
   $('#gfx-show-countdown').checked = omnibar.showCountdown;
   $('#gfx-countdown-from').value = omnibar.countdownFrom;
+  $('#gfx-countdown-days').value = String(omnibar.countdownDays);
+  $('#gfx-countdown-days').disabled = !omnibar.showCountdown;
+  $('#gfx-upcoming-count').value = String(omnibar.upcomingCount);
+  $('#gfx-incentive-count').value = String(omnibar.incentiveCount);
+  $('#gfx-incentives').disabled = !omnibar.showIncentives;
+  // A new message's title starts as the theme's, until it's changed.
+  const newTitle = $('#gfx-message-add').elements.title;
+  if (!newTitle.dataset.touched && document.activeElement !== newTitle) newTitle.value = themeMessageTitle();
   $('#gfx-upcoming').disabled = !omnibar.showUpcoming;
   $('#gfx-countdown-from').disabled = !omnibar.showCountdown;
   $('#gfx-countdown-note').textContent = omnibar.countdownFrom === 'timer'
@@ -1969,6 +1977,11 @@ function renderGraphics() {
   renderThemeSettings();
 }
 
+// The theme's title for messages, which messages from before titles use until given their own.
+const themeMessageTitle = () => graphics?.theme.labels?.message ?? '';
+
+// Each message: whether it's shown, its title and text, and an image shown before the title (or
+// alone, when the title is empty).
 function renderMessages(messages) {
   const list = $('#gfx-messages');
   if (editing(list)) return;
@@ -1979,13 +1992,32 @@ function renderMessages(messages) {
     li.dataset.off = String(!m.on);
     const on = Object.assign(document.createElement('input'), { type: 'checkbox', checked: m.on, className: 'gfx-on' });
     on.setAttribute('aria-label', 'Show this message');
+    const title = Object.assign(document.createElement('input'), {
+      value: m.title ?? themeMessageTitle(), maxLength: 40, className: 'gfx-title', placeholder: 'No title',
+    });
+    title.setAttribute('aria-label', `Message ${i + 1}'s title`);
     const text = Object.assign(document.createElement('input'), { value: m.text, maxLength: 240, className: 'gfx-text' });
     text.setAttribute('aria-label', `Message ${i + 1}`);
     const up = iconButton('up', 'Move up');
     up.disabled = i === 0;
     const down = iconButton('down', 'Move down');
     down.disabled = i === messages.length - 1;
-    li.append(on, text, up, down, iconButton('remove', 'Delete this message', 'danger'));
+
+    const imageUrl = graphics.messageImages?.[m.id] ?? null;
+    const image = Object.assign(document.createElement('div'), { className: 'gfx-message-image' });
+    const file = Object.assign(document.createElement('input'), { type: 'file', className: 'sr-only gfx-image-file', tabIndex: -1, accept: '.png,.jpg,.jpeg,.webp,.gif,.svg' });
+    const choose = Object.assign(document.createElement('button'), { type: 'button', className: 'btn small', textContent: imageUrl ? 'Change image' : 'Add image' });
+    choose.dataset.act = 'image';
+    choose.setAttribute('aria-label', `${imageUrl ? 'Change' : 'Add'} an image for message ${i + 1}`);
+    if (imageUrl) {
+      const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn small ghost', textContent: 'Remove image' });
+      remove.dataset.act = 'image-remove';
+      remove.setAttribute('aria-label', `Remove message ${i + 1}'s image`);
+      image.append(iconPreview(imageUrl), file, choose, remove);
+    } else {
+      image.append(file, choose);
+    }
+    li.append(on, title, text, up, down, iconButton('remove', 'Delete this message', 'danger'), image);
     return li;
   }));
   if (!messages.length) list.append(Object.assign(document.createElement('li'), { className: 'gfx-empty', textContent: 'No messages yet. Add the donation link, hashtags or reminders below.' }));
@@ -1994,20 +2026,49 @@ function renderMessages(messages) {
 $('#gfx-messages').addEventListener('change', (e) => {
   const li = e.target.closest('li[data-id]');
   if (!li) return;
+  if (e.target.type === 'file') {
+    const chosen = e.target.files[0];
+    e.target.value = '';
+    if (chosen) setMessageImage(li.dataset.id, chosen);
+    return;
+  }
   const messages = graphics.omnibar.messages.map((m) => (m.id !== li.dataset.id ? m : {
     ...m,
     on: $('.gfx-on', li).checked,
+    title: $('.gfx-title', li).value.trim(),
     text: $('.gfx-text', li).value.trim() || m.text,
   }));
   saveOmnibar({ messages });
 });
+
+async function setMessageImage(id, chosen) {
+  try {
+    await uploadGraphic(`/api/graphics/message-image/${encodeURIComponent(id)}`, chosen);
+    toast('Image added to the message.');
+  } catch (err) {
+    toast(`Image not added: ${err.message}`, 'error');
+  }
+}
+
+async function removeMessageImage(id) {
+  try {
+    const res = await fetch(`/api/graphics/message-image/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const reply = await res.json().catch(() => ({ ok: false, error: `The server replied with ${res.status}.` }));
+    if (!reply.ok) throw new Error(reply.error);
+    toast('Image removed from the message.');
+  } catch (err) {
+    toast(`Image not removed: ${err.message}`, 'error');
+  }
+}
 
 $('#gfx-messages').addEventListener('click', (e) => {
   const button = e.target.closest('button[data-act]');
   const id = button?.closest('li')?.dataset.id;
   if (!id) return;
   const { messages } = graphics.omnibar;
-  if (button.dataset.act === 'remove') saveOmnibar({ messages: messages.filter((m) => m.id !== id) });
+  if (button.dataset.act === 'image') $('.gfx-image-file', button.closest('li')).click();
+  else if (button.dataset.act === 'image-remove') removeMessageImage(id);
+  else if (button.dataset.act === 'remove') saveOmnibar({ messages: messages.filter((m) => m.id !== id) });
   else saveOmnibar({ messages: moved(messages, id, button.dataset.act === 'up' ? -1 : 1) });
 });
 
@@ -2016,7 +2077,8 @@ $('#gfx-message-add').addEventListener('submit', (e) => {
   const input = e.target.elements.text;
   const text = input.value.trim();
   if (!text) return input.focus();
-  saveOmnibar({ messages: [...graphics.omnibar.messages, { id: newId(), text, on: true }] });
+  const title = e.target.elements.title.value.trim();
+  saveOmnibar({ messages: [...graphics.omnibar.messages, { id: newId(), title, text, on: true }] });
   input.value = '';
 });
 
@@ -2025,6 +2087,10 @@ $('#gfx-next-title').addEventListener('change', (e) => saveOmnibar({ nextTitle: 
 $('#gfx-later-title').addEventListener('change', (e) => saveOmnibar({ laterTitle: e.target.value }));
 $('#gfx-show-countdown').addEventListener('change', (e) => saveOmnibar({ showCountdown: e.target.checked }));
 $('#gfx-countdown-from').addEventListener('change', (e) => saveOmnibar({ countdownFrom: e.target.value }));
+$('#gfx-countdown-days').addEventListener('change', (e) => saveOmnibar({ countdownDays: e.target.value === 'true' }));
+$('#gfx-upcoming-count').addEventListener('change', (e) => saveOmnibar({ upcomingCount: Number(e.target.value) }));
+$('#gfx-incentive-count').addEventListener('change', (e) => saveOmnibar({ incentiveCount: Number(e.target.value) }));
+$('#gfx-message-add').elements.title.addEventListener('input', (e) => { e.target.dataset.touched = 'true'; });
 $('#gfx-show-incentives').addEventListener('change', (e) => saveOmnibar({ showIncentives: e.target.checked }));
 $('#gfx-item-seconds').addEventListener('change', (e) => saveOmnibar({ itemSeconds: Number(e.target.value) }));
 $('#gfx-logo-seconds').addEventListener('change', (e) => saveOmnibar({ logoSeconds: Number(e.target.value) }));

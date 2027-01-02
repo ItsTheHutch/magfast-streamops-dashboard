@@ -1,7 +1,7 @@
 // Broadcast graphics, shared by the server, the graphics pages and the dashboard: the theme's
 // editable parts, the Omnibar's settings, and what the ticker shows.
 
-import { cleanText } from './model.js';
+import { FUTURE_RUNS, cleanText } from './model.js';
 import { timerElapsed } from './timer.js';
 
 // The colors a theme can change. Graphics use them as --g-<key>.
@@ -52,6 +52,10 @@ export const SEPARATORS = [
 ];
 
 export const MAX_MESSAGES = 50;
+// How many upcoming runs (Next Segment, then Future runs) and incentives the ticker takes turns
+// with. Incentives can also be all of them (0).
+export const UPCOMING_COUNT = { min: 1, max: FUTURE_RUNS + 1 };
+export const INCENTIVE_COUNT = { max: 20 };
 export const MAX_MILESTONES = 30;
 export const MAX_LOGOS = 30;
 export const MAX_TOTAL_ICONS = 12;
@@ -94,6 +98,9 @@ export function defaultOmnibar() {
     laterTitle: 'COMING LATER',   // above each of the Future runs
     showCountdown: true,          // "IN 25 MIN" under the title
     countdownFrom: 'timer',       // 'timer' (follows the event) or 'horaro' (the schedule's start times)
+    countdownDays: false,         // "IN 1 DAY 6 HR" rather than "IN 30 HR"
+    upcomingCount: UPCOMING_COUNT.max,
+    incentiveCount: 0,            // all
     showIncentives: true,
     itemSeconds: 12,
     scrollSpeed: SCROLL_SPEED.default,
@@ -112,7 +119,13 @@ export function normalizeOmnibar(raw) {
   const r = asObject(raw);
   const d = defaultOmnibar();
   const messages = asArray(r.messages)
-    .map((m) => ({ id: cleanId(m?.id), text: cleanText(m?.text, 240), on: m?.on !== false }))
+    // A message's title shows before it; null (messages from before titles) is the theme's.
+    .map((m) => ({
+      id: cleanId(m?.id),
+      title: typeof m?.title === 'string' ? cleanText(m.title, 40) : null,
+      text: cleanText(m?.text, 240),
+      on: m?.on !== false,
+    }))
     .filter((m) => m.id && m.text)
     .slice(0, MAX_MESSAGES);
   const milestones = asArray(r.milestones)
@@ -132,6 +145,9 @@ export function normalizeOmnibar(raw) {
     laterTitle: r.laterTitle === undefined ? d.laterTitle : cleanText(r.laterTitle, 40),
     showCountdown: r.showCountdown === undefined ? d.showCountdown : r.showCountdown !== false,
     countdownFrom: COUNTDOWN_SOURCES.some((s) => s.key === r.countdownFrom) ? r.countdownFrom : d.countdownFrom,
+    countdownDays: r.countdownDays === undefined ? d.countdownDays : r.countdownDays === true,
+    upcomingCount: Math.round(clampNumber(r.upcomingCount, UPCOMING_COUNT.min, UPCOMING_COUNT.max, d.upcomingCount)),
+    incentiveCount: Math.round(clampNumber(r.incentiveCount, 0, INCENTIVE_COUNT.max, d.incentiveCount)),
     showIncentives: r.showIncentives === undefined ? d.showIncentives : r.showIncentives !== false,
     itemSeconds: Math.round(clampNumber(r.itemSeconds, 4, 60, d.itemSeconds)),
     scrollSpeed: Math.round(clampNumber(r.scrollSpeed, SCROLL_SPEED.min, SCROLL_SPEED.max, d.scrollSpeed)),
@@ -182,12 +198,19 @@ export function describeRun(run) {
   ].filter(Boolean).join(' ');
 }
 
-// What the ticker shows, as { key, kind, label, text, progress?, slot? }. A run's slot is 'next'
-// or its Future runs row (0-3), for its countdown (see upcomingStarts). Each kind takes turns
+// What the ticker shows, as { key, kind, label, image, text, progress?, slot? }. A message's image
+// (from `images`, by message id) shows before its title. A run's slot is 'next' or its Future runs
+// row (0-3), for its countdown (see upcomingStarts). Each kind takes turns
 // (a message, then a run, then an incentive, then a message…) so none crowds out the others.
-export function tickerItems({ omnibar, live, incentives = [], labels = {}, currency = 'USD' }) {
+export function tickerItems({ omnibar, live, incentives = [], labels = {}, images = {}, currency = 'USD' }) {
   const label = { ...DEFAULT_LABELS, ...labels };
-  const messages = omnibar.messages.filter((m) => m.on).map((m) => ({ key: `m:${m.id}`, kind: 'message', label: label.message, text: m.text }));
+  const messages = omnibar.messages.filter((m) => m.on).map((m) => ({
+    key: `m:${m.id}`,
+    kind: 'message',
+    label: m.title ?? label.message,
+    image: images[m.id] ?? null,
+    text: m.text,
+  }));
 
   const runs = [];
   if (omnibar.showUpcoming && live) {
@@ -195,10 +218,12 @@ export function tickerItems({ omnibar, live, incentives = [], labels = {}, curre
     (live.future ?? []).forEach((run, i) => {
       if (run.name) runs.push({ key: `run:${i}`, kind: 'later', label: omnibar.laterTitle, text: describeRun(run), slot: i });
     });
+    runs.splice(omnibar.upcomingCount ?? UPCOMING_COUNT.max);
   }
 
   const money = (v) => formatMoney(v, currency);
-  const offers = !omnibar.showIncentives ? [] : incentives.map((item) => (item.kind === 'poll'
+  const shownIncentives = omnibar.incentiveCount ? incentives.slice(0, omnibar.incentiveCount) : incentives;
+  const offers = !omnibar.showIncentives ? [] : shownIncentives.map((item) => (item.kind === 'poll'
     ? {
       key: `poll:${item.id}`,
       kind: 'poll',
@@ -288,16 +313,14 @@ export function upcomingStarts({ live, timer, items = [], from = 'timer', now = 
   return { next: starts[0], future: starts.slice(1) };
 }
 
-// "IN 25 MIN", "IN 1 HR 20 MIN", "IN 3 DAYS" from a day away, or "STARTING SOON" in the last
-// half minute and once it's due.
-export function formatCountdown(ms) {
+// "IN 25 MIN", "IN 30 HR 15 MIN", or with days, "IN 1 DAY 6 HR 15 MIN". "STARTING SOON" in the
+// last half minute and once it's due.
+export function formatCountdown(ms, { days = false } = {}) {
   if (ms === null || !Number.isFinite(ms)) return '';
   const minutes = Math.round(ms / 60000);
   if (minutes < 1) return 'STARTING SOON';
-  if (minutes >= 24 * 60) {
-    const days = Math.round(minutes / (24 * 60));
-    return `IN ${days} DAY${days === 1 ? '' : 'S'}`;
-  }
-  const hours = Math.floor(minutes / 60);
-  return `IN ${[hours && `${hours} HR`, minutes % 60 && `${minutes % 60} MIN`].filter(Boolean).join(' ')}`;
+  const d = days ? Math.floor(minutes / 1440) : 0;
+  const h = Math.floor((minutes - d * 1440) / 60);
+  const m = minutes % 60;
+  return `IN ${[d && `${d} DAY${d === 1 ? '' : 'S'}`, h && `${h} HR`, m && `${m} MIN`].filter(Boolean).join(' ')}`;
 }

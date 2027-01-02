@@ -342,6 +342,7 @@
             </header>
             <ul class="gfx-list" id="gfx-messages" aria-label="Ticker messages"></ul>
             <form class="gfx-add" id="gfx-message-add" autocomplete="off">
+              <label class="gfx-add-title">Title<input name="title" maxlength="40" placeholder="No title"></label>
               <label class="grow">New message<input name="text" maxlength="240" placeholder="Donate at tiltify.com/@magfast to support Child's Play!"></label>
               <button type="submit" class="btn">Add message</button>
             </form>
@@ -353,6 +354,15 @@
                   <label>Next Segment's title<input id="gfx-next-title" maxlength="40" placeholder="UP NEXT"></label>
                   <label>Future runs' title<input id="gfx-later-title" maxlength="40" placeholder="COMING LATER"></label>
                 </div>
+                <label>Runs to include
+                  <select id="gfx-upcoming-count">
+                    <option value="1">Next Segment only</option>
+                    <option value="2">Next Segment and 1 Future run</option>
+                    <option value="3">Next Segment and 2 Future runs</option>
+                    <option value="4">Next Segment and 3 Future runs</option>
+                    <option value="5">Next Segment and all 4 Future runs</option>
+                  </select>
+                </label>
                 <label class="check-row"><input type="checkbox" id="gfx-show-countdown"> How long until each run starts, under its title</label>
                 <label class="gfx-countdown-from">Count down from
                   <select id="gfx-countdown-from">
@@ -361,8 +371,32 @@
                   </select>
                   <small id="gfx-countdown-note"></small>
                 </label>
+                <label class="gfx-countdown-from">Show the time in
+                  <select id="gfx-countdown-days">
+                    <option value="false">Hours and minutes, like IN 30 HR 15 MIN</option>
+                    <option value="true">Days, hours and minutes, like IN 1 DAY 6 HR 15 MIN</option>
+                  </select>
+                </label>
               </fieldset>
               <label class="check-row"><input type="checkbox" id="gfx-show-incentives"> Incentives and bid wars from Tiltify</label>
+              <fieldset class="gfx-upcoming" id="gfx-incentives">
+                <legend class="sr-only">Incentives and bid wars</legend>
+                <label>Incentives to include <small>In Tiltify's order: targets first, then bid wars.</small>
+                  <select id="gfx-incentive-count">
+                    <option value="0">All of them</option>
+                    <option value="1">The first 1</option>
+                    <option value="2">The first 2</option>
+                    <option value="3">The first 3</option>
+                    <option value="4">The first 4</option>
+                    <option value="5">The first 5</option>
+                    <option value="6">The first 6</option>
+                    <option value="8">The first 8</option>
+                    <option value="10">The first 10</option>
+                    <option value="15">The first 15</option>
+                    <option value="20">The first 20</option>
+                  </select>
+                </label>
+              </fieldset>
               <label class="interval">Show each item for<input type="number" id="gfx-item-seconds" min="4" max="60" step="1"> seconds</label>
               <label class="gfx-speed">Scroll speed <small>How fast a line too long for the bar slides along once it's written out to the edge.</small>
                 <span class="gfx-speed-row">
